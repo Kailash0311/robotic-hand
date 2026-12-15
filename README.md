@@ -1,0 +1,66 @@
+# Robotic Hand
+
+Control software for a robotic hand that can handle objects with its fingers: gripping, turning and adjusting them, the way you'd spin a pen or twist a lid open. The software comes first, in simulation. Hardware comes later.
+
+Build log: [kailashbhalaki.netlify.app/docs/robotics/software-first-robotic-hand](https://kailashbhalaki.netlify.app/docs/robotics/software-first-robotic-hand/)
+
+## Goal
+
+Teach a simulated multi-fingered hand to **rotate and reposition objects within its grasp**, reliably and on objects it hasn't seen before. Then move that software onto a real hand.
+
+## Approach
+
+1. **Start with one finger.** Model it from scratch and control it with classical control, to understand joints, tendons and contact properly.
+2. **Build up to a full hand** in simulation: more fingers, a thumb, then grasping.
+3. **Learn the hard skills.** Use reinforcement learning in simulation for in-hand manipulation, where hand-written controllers struggle.
+4. **Move to hardware** once the software works, using the techniques published research uses to carry simulated skills onto real robots.
+
+## Research this builds on
+
+The plan is to reproduce key published results first, then extend them:
+
+- **Learning Dexterous In-Hand Manipulation** (OpenAI, 2018): [arXiv 1808.00177](https://arxiv.org/abs/1808.00177)
+- **Solving Rubik's Cube with a Robot Hand** (OpenAI, 2019): [arXiv 1910.07113](https://arxiv.org/abs/1910.07113)
+- **In-Hand Object Rotation via Rapid Motor Adaptation** (Qi et al., 2022): [arXiv 2210.04887](https://arxiv.org/abs/2210.04887)
+- **Visual Dexterity** (Chen et al., MIT, 2023): [arXiv 2211.11744](https://arxiv.org/abs/2211.11744)
+- **LEAP Hand** (CMU, 2023): [CMU](https://www.cs.cmu.edu/news/2023/leap-hand)
+- **MuJoCo Playground** (Google DeepMind, 2025): [arXiv 2502.08844](https://arxiv.org/abs/2502.08844), [GitHub](https://github.com/google-deepmind/mujoco_playground)
+
+## Progress
+
+### Milestone 1: one tendon-driven finger ([`finger-sim/`](finger-sim/))
+
+A three-joint finger in [MuJoCo](https://mujoco.org/), driven by a flexor and an extensor tendon over joint pulleys, with two classical controllers:
+
+- **Position control** (PID on total curl): tracks targets to within 2°.
+- **Force control** (PI on fingertip force): holds 0.5–3 N to within 0.01 N.
+
+![Force control on the fingertip](finger-sim/output/grasp_force.png)
+
+See [`finger-sim/README.md`](finger-sim/README.md) for how to run it and what it shows.
+
+## Roadmap
+
+- [x] Research the field: fundamentals, key papers and existing hands
+- [x] Milestone 1: one simulated tendon-driven finger with classical position and force control
+- [ ] Compare under-actuated and fully actuated fingers, then add a thumb and try a pinch grasp
+- [ ] Choose the focus problem, most likely in-hand manipulation (rotating objects within the hand)
+- [ ] Set up the learning stack and GPU training
+- [ ] Milestone 2: simulate an existing research hand and reproduce a published learned in-hand manipulation result
+- [ ] Go beyond reproduction with an original contribution
+- [ ] Decide the hardware path and plan the move from simulation to a real hand
+
+## Getting started
+
+Requires Python 3.10+.
+
+```bash
+cd finger-sim
+python3 -m venv .venv
+.venv/bin/pip install mujoco numpy matplotlib "imageio[ffmpeg]"
+.venv/bin/python run_demo.py
+```
+
+## License
+
+MIT

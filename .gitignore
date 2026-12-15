@@ -1,0 +1,11 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Private working files (not published)
+research_notes/
+reports/
+work-log-issue.md
+
+.DS_Store

@@ -1,0 +1,135 @@
+<!--
+  A three-joint, tendon-driven finger, roughly the size of a human index finger.
+
+  Joints (all bend in the same plane, positive = curl):
+    mcp  knuckle            0 .. 90 deg
+    pip  middle joint       0 .. 100 deg
+    dip  joint near the tip 0 .. 80 deg
+
+  Two tendons, like a human finger:
+    flexor    runs along the palm side and curls the finger when pulled
+    extensor  runs along the back and straightens it when pulled
+  Each tendon has a motor that can only PULL (tension 0 .. 20 N).
+  Pulleys at each joint keep the moment arm constant (MCP 11 mm, PIP 9.5 mm,
+  DIP 8 mm), like the tendon sheaths in a real finger.
+  Two motors for three joints means the finger is under-actuated: how the
+  joints share the motion depends on the tendon routing (moment arms) and
+  on contact, as in a real hand.
+-->
+<mujoco model="tendon_finger">
+  <compiler angle="degree" autolimits="true"/>
+  <option timestep="0.001" gravity="0 0 -9.81"/>
+
+  <visual>
+    <global offwidth="960" offheight="720"/>
+    <quality shadowsize="2048"/>
+  </visual>
+
+  <default>
+    <joint type="hinge" axis="0 1 0" damping="0.002" armature="0.00005"/>
+    <geom type="capsule" density="1100" friction="1 0.005 0.0001" rgba="0.87 0.72 0.6 1"/>
+    <site size="0.0015" rgba="0.2 0.4 0.9 1"/>
+    <tendon/>
+  </default>
+
+  <asset>
+    <texture name="grid" type="2d" builtin="checker" rgb1=".93 .91 .86" rgb2=".86 .84 .79" width="300" height="300"/>
+    <material name="grid" texture="grid" texrepeat="8 8" reflectance="0.1"/>
+  </asset>
+
+  <worldbody>
+    <light pos="0.1 -0.3 0.4" dir="-0.2 0.6 -0.8" diffuse="0.9 0.9 0.9"/>
+    <geom name="floor" type="plane" size="0.3 0.3 0.01" pos="0 0 -0.12" material="grid"/>
+    <camera name="side" pos="0.03 -0.32 -0.02" xyaxes="1 0 0 0 0 1"/>
+
+    <!-- Palm: fixed in the world -->
+    <body name="palm" pos="0 0 0">
+      <geom name="palm" type="box" size="0.03 0.012 0.012" pos="-0.03 0 0" rgba="0.8 0.66 0.55 1"/>
+      <site name="flex_palm" pos="-0.02 0 -0.011"/>
+      <site name="ext_palm"  pos="-0.02 0 0.011"/>
+      <!-- Pulley at the knuckle (like a tendon sheath): sets a constant moment arm -->
+      <geom name="mcp_pulley" type="cylinder" size="0.011 0.004" zaxis="0 1 0" contype="0" conaffinity="0" rgba="0.6 0.6 0.6 0.35"/>
+      <site name="mcp_flex_side" pos="0 0 -0.02" rgba="0 0 0 0"/>
+      <site name="mcp_ext_side"  pos="0 0 0.02"  rgba="0 0 0 0"/>
+
+      <!-- Proximal phalanx (45 mm) -->
+      <body name="proximal" pos="0 0 0">
+        <joint name="mcp" range="0 90"/>
+        <geom name="proximal" fromto="0 0 0 0.045 0 0" size="0.009"/>
+        <site name="flex_p" pos="0.0225 0 -0.0095"/>
+        <site name="ext_p"  pos="0.0225 0 0.0095"/>
+        <geom name="pip_pulley" type="cylinder" size="0.0095 0.004" pos="0.045 0 0" zaxis="0 1 0" contype="0" conaffinity="0" rgba="0.6 0.6 0.6 0.35"/>
+        <site name="pip_flex_side" pos="0.045 0 -0.02" rgba="0 0 0 0"/>
+        <site name="pip_ext_side"  pos="0.045 0 0.02"  rgba="0 0 0 0"/>
+
+        <!-- Middle phalanx (25 mm) -->
+        <body name="middle" pos="0.045 0 0">
+          <joint name="pip" range="0 100"/>
+          <geom name="middle" fromto="0 0 0 0.025 0 0" size="0.008"/>
+          <site name="flex_m" pos="0.0125 0 -0.008"/>
+          <site name="ext_m"  pos="0.0125 0 0.008"/>
+          <geom name="dip_pulley" type="cylinder" size="0.008 0.004" pos="0.025 0 0" zaxis="0 1 0" contype="0" conaffinity="0" rgba="0.6 0.6 0.6 0.35"/>
+          <site name="dip_flex_side" pos="0.025 0 -0.02" rgba="0 0 0 0"/>
+          <site name="dip_ext_side"  pos="0.025 0 0.02"  rgba="0 0 0 0"/>
+
+          <!-- Distal phalanx (20 mm) -->
+          <body name="distal" pos="0.025 0 0">
+            <joint name="dip" range="0 80"/>
+            <geom name="distal" fromto="0 0 0 0.02 0 0" size="0.007"/>
+            <site name="flex_d" pos="0.01 0 -0.007"/>
+            <site name="ext_d"  pos="0.01 0 0.007"/>
+            <site name="fingertip" pos="0.02 0 0" size="0.003" rgba="0.9 0.2 0.2 1"/>
+            <!-- Touch sensor covering the fingertip (distal phalanx) -->
+            <site name="tip_pad" type="box" size="0.017 0.009 0.009" pos="0.011 0 0" rgba="0 0 0 0"/>
+          </body>
+        </body>
+      </body>
+    </body>
+
+    <!-- An object for the finger to press on (switched on in the contact demo) -->
+    <body name="object" pos="0.058 0 -0.05">
+      <geom name="object" type="sphere" size="0.016" rgba="0.3 0.55 0.85 1"/>
+    </body>
+  </worldbody>
+
+  <contact>
+    <!-- The knuckle is a rolling joint surface, not a collision -->
+    <exclude body1="palm" body2="proximal"/>
+  </contact>
+
+  <tendon>
+    <spatial name="flexor" width="0.0012" rgba="0.85 0.25 0.25 1">
+      <site site="flex_palm"/>
+      <geom geom="mcp_pulley" sidesite="mcp_flex_side"/>
+      <site site="flex_p"/>
+      <geom geom="pip_pulley" sidesite="pip_flex_side"/>
+      <site site="flex_m"/>
+      <geom geom="dip_pulley" sidesite="dip_flex_side"/>
+      <site site="flex_d"/>
+    </spatial>
+    <spatial name="extensor" width="0.0012" rgba="0.25 0.45 0.85 1">
+      <site site="ext_palm"/>
+      <geom geom="mcp_pulley" sidesite="mcp_ext_side"/>
+      <site site="ext_p"/>
+      <geom geom="pip_pulley" sidesite="pip_ext_side"/>
+      <site site="ext_m"/>
+      <geom geom="dip_pulley" sidesite="dip_ext_side"/>
+      <site site="ext_d"/>
+    </spatial>
+  </tendon>
+
+  <actuator>
+    <!-- gear -1: a positive control value is a pulling tension in newtons -->
+    <motor name="flexor_motor"   tendon="flexor"   gear="-1" ctrlrange="0 20"/>
+    <motor name="extensor_motor" tendon="extensor" gear="-1" ctrlrange="0 20"/>
+  </actuator>
+
+  <sensor>
+    <jointpos name="mcp_angle" joint="mcp"/>
+    <jointpos name="pip_angle" joint="pip"/>
+    <jointpos name="dip_angle" joint="dip"/>
+    <tendonpos name="flexor_length" tendon="flexor"/>
+    <touch name="tip_touch" site="tip_pad"/>
+    <framepos name="tip_pos" objtype="site" objname="fingertip"/>
+  </sensor>
+</mujoco>
