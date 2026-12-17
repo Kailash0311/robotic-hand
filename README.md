@@ -59,7 +59,8 @@ See [`direct-hand/README.md`](direct-hand/README.md) for details.
 - [x] Build a full five-digit hand with a motor on every joint, and compare it with the tendon hand
 - [x] Learn the grasp by trial and error (reinforcement learning), with random balls
 - [x] Learn the whole grasp from nothing, with hints and staged practice
-- [ ] Make learned grasps look natural, and find out which kind of help mattered
+- [x] Find out which kind of help mattered (the hints)
+- [ ] Make learned grasps look natural
 - [ ] Replace the simulator's exact ball position with what a camera would see
 - [ ] Choose the focus problem, most likely in-hand manipulation (rotating objects within the hand)
 - [ ] Set up the learning stack and GPU training

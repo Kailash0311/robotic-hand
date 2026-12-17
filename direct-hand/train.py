@@ -91,6 +91,8 @@ if __name__ == "__main__":
     ap.add_argument("--resume", action="store_true")
     ap.add_argument("--residual", action="store_true", help="learn corrections on top of the script")
     ap.add_argument("--staged", action="store_true", help="from scratch, with staged practice")
+    ap.add_argument("--hints-only", action="store_true",
+                    help="with --staged: keep the reward hints but start at the full 6 cm from the beginning")
     args = ap.parse_args()
     torch.set_num_threads(2)
     out = HERE / "output" / "rl" / args.name
@@ -108,7 +110,11 @@ if __name__ == "__main__":
                     policy_kwargs=dict(net_arch=dict(pi=[256, 256, 128], vf=[256, 256, 128]),
                                        log_std_init=-1.5 if args.residual else -0.5),
                     device="cpu", seed=0, verbose=0)
-    model.learn(args.steps, callback=Progress(out, staged=args.staged), reset_num_timesteps=not args.resume)
+    prog = Progress(out, staged=args.staged and not args.hints_only)
+    if args.hints_only:
+        venv.env_method("set_start_height", 0.06)
+        prog.height = 0.06
+    model.learn(args.steps, callback=prog, reset_num_timesteps=not args.resume)
     model.save(out / "model")
     venv.save(str(out / "vecnorm.pkl"))
     print("done", flush=True)

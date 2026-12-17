@@ -105,7 +105,11 @@ then 0 → 97 % within about 0.5M steps; stopped at 16M (32 min). Model in
 --name stage1`): familiar 297, more slippery 297, heavier 285, bigger 256
 (of 300). It grasps with thumb, middle and ring, often with other fingers
 sticking out, and lifts far above 6 cm because nothing rewards stopping.
-Which change mattered (hints vs stages) is not yet tested.
+Ablation, `train.py --staged --hints-only` (hints, but always the full 6 cm
+start; model in `models/hints1/`): first success at 8.4M steps instead of
+5.5M; eval familiar 298, slippery 298, heavier 160, bigger 256. So the hints
+are what make it learnable; staged practice speeds it up. The heavier-ball
+gap (160 vs 285) is from single runs per setting, so it may be seed noise.
 `scratch_video.py` renders `output/learned_from_scratch.mp4`.
 
 ![Learning curves](output/learning_curves.png)
