@@ -96,6 +96,20 @@ saw don't improve. Balls more than about 11 mm off-centre roll off the stand
 by themselves, so there is no further-off-centre test.
 `compare_video.py` renders `output/learned_vs_script.mp4`.
 
+**From scratch with hints and staged practice (`GraspEnv(staged=True)`,
+`train.py --staged`)**: two extra reward terms (finger curl while the palm is
+over the ball; credit for any lift) and a start height that rises 1 cm each
+time the success rate passes 60 %, up to 6 cm. Zero success for 5.5M steps,
+then 0 → 97 % within about 0.5M steps; stopped at 16M (32 min). Model in
+`models/stage1/`. Evaluated from the highest start (`evaluate.py --scratch
+--name stage1`): familiar 297, more slippery 297, heavier 285, bigger 256
+(of 300). It grasps with thumb, middle and ring, often with other fingers
+sticking out, and lifts far above 6 cm because nothing rewards stopping.
+Which change mattered (hints vs stages) is not yet tested.
+`scratch_video.py` renders `output/learned_from_scratch.mp4`.
+
+![Learning curves](output/learning_curves.png)
+
 ## Run it
 
 ```bash
@@ -105,6 +119,8 @@ by themselves, so there is no further-off-centre test.
 ../finger-sim/.venv/bin/python train.py --residual --steps 20000000 --name res1
 cp output/rl/res1/{model.zip,vecnorm.pkl} models/res1/   # or use the saved one
 ../finger-sim/.venv/bin/python evaluate.py --name res1     # uses models/res1 if there is no local run
+../finger-sim/.venv/bin/python train.py --staged --steps 16000000 --name stage1
+../finger-sim/.venv/bin/python evaluate.py --scratch --name stage1
 ```
 
 Needs `mujoco`, `numpy`, `matplotlib`, `imageio[ffmpeg]`, `pillow`, and for

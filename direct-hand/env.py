@@ -42,12 +42,16 @@ class GraspEnv(gym.Env):
     metadata = {"render_modes": ["rgb_array"], "render_fps": int(1 / CONTROL_DT)}
 
     def __init__(self, randomize=True, episode_s=4.0, render_mode=None, seed=None,
-                 size=(0.8, 1.25), mass=(0.4, 3.0), friction=(0.4, 1.4), offset=0.4):
+                 size=(0.8, 1.25), mass=(0.4, 3.0), friction=(0.4, 1.4), offset=0.4, staged=False):
         # Compile with the largest ball, so the collision bounding volumes fit
         # every ball we later shrink it to.
         self.m = mujoco.MjModel.from_xml_string(bh.build(ball_radius=NOMINAL_R * size[1], offscreen=(640, 360)))
         self.d = mujoco.MjData(self.m)
         self.randomize = randomize
+        # Staged practice: start with the palm right above the ball, and raise
+        # the starting height as the policy gets better (see train.py).
+        self.staged = staged
+        self.start_height = 0.0
         self.offset_min = 0.0
         self.ranges = dict(size=size, mass=mass, friction=friction, offset=offset)
         self.n_sub = int(round(CONTROL_DT / self.m.opt.timestep))
@@ -142,7 +146,12 @@ class GraspEnv(gym.Env):
         open_pose[-3] = np.radians(-30)  # thumb swung back (t_cmc)
         d.qpos[self.jq] = open_pose
         d.ctrl[self.ja] = open_pose
-        start = np.array([rng.uniform(-0.015, 0.015), rng.uniform(-0.015, 0.015), rng.uniform(-0.04, 0.0)])
+        if self.staged:
+            grip = bh.ball_rest_z(r) + r + 0.0145
+            z = grip + rng.uniform(0.0, max(self.start_height, 0.002))
+            start = np.array([rng.uniform(-0.01, 0.01), rng.uniform(-0.01, 0.01), min(z, 0.0)])
+        else:
+            start = np.array([rng.uniform(-0.015, 0.015), rng.uniform(-0.015, 0.015), rng.uniform(-0.04, 0.0)])
         d.qpos[self.sq] = start
         d.ctrl[self.sa] = start
         for _ in range(100):  # let the ball settle on the stand
@@ -178,6 +187,11 @@ class GraspEnv(gym.Env):
         lifted = np.clip(lift / LIFT_GOAL, 0, 1)
         holding = touch[0] and touch[1:5].sum() >= 1
         reward = 0.3 * reach + 0.3 * grip + 3.0 * lifted * holding + 2.0 * (lift > 0.8 * LIFT_GOAL) * holding
+        if self.staged:
+            # Extra hints: curl the fingers when the palm is over the ball, and
+            # some credit for any lift, even before the grip counts as "holding".
+            curl = np.clip((d.qpos[self.jq] - self.jlo) / (self.jhi - self.jlo), 0, 1).mean()
+            reward += 0.5 * curl * reach + 1.0 * lifted
         reward -= 0.02 * np.square(action - self.prev_action).sum() / 19
         self.prev_action = action
 
@@ -188,6 +202,9 @@ class GraspEnv(gym.Env):
         truncated = self.t >= self.max_steps
         info = {"lift": float(lift), "success": bool(lift > 0.8 * LIFT_GOAL and holding)}
         return self._obs(), float(reward), terminated, truncated, info
+
+    def set_start_height(self, h):
+        self.start_height = h
 
     def render(self):
         if self._renderer is None:

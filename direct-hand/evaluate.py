@@ -29,24 +29,33 @@ SETS = {
 }
 
 
-def make_env(which):
-    from env import ResidualGraspEnv
+KIND = {"value": "residual"}
+
+
+def make_env(which, kind=None):
+    from env import GraspEnv, ResidualGraspEnv
+    kind = kind or KIND["value"]
     kw = dict(SETS[which])
     off_min = kw.pop("offset_min", 0.0)
-    e = ResidualGraspEnv(**kw)
+    if kind == "residual":
+        e = ResidualGraspEnv(**kw)
+    else:  # learned from scratch with staged practice: test from the highest start
+        e = GraspEnv(staged=True, **kw)
+        e.set_start_height(0.06)
     e.offset_min = off_min
     return e
 
 
 def episode(args):
-    which, seed, name = args
+    which, seed, name, kind = args
+    KIND["value"] = kind
     import torch
     torch.set_num_threads(1)
     from stable_baselines3 import PPO
     from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
     env = make_env(which)
     out = {}
-    for policy in ("script", "learned"):
+    for policy in (("script", "learned") if kind == "residual" else ("learned",)):
         obs, _ = env.reset(seed=seed)
         if policy == "learned":
             if not hasattr(episode, "cache"):
@@ -73,11 +82,13 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--name", default="res1")
     ap.add_argument("--episodes", type=int, default=300)
+    ap.add_argument("--scratch", action="store_true", help="policy learned from scratch (train.py --staged)")
     args = ap.parse_args()
     results = {}
     with Pool(8) as pool:
         for which in SETS:
-            rows = pool.map(episode, [(which, 10_000_000 + k, args.name) for k in range(args.episodes)])
-            results[which] = {p: sum(r[p] for r in rows) for p in ("script", "learned")}
+            rows = pool.map(episode, [(which, 10_000_000 + k, args.name, "scratch" if args.scratch else "residual")
+                                      for k in range(args.episodes)])
+            results[which] = {p: sum(r[p] for r in rows) for p in rows[0]}
             print(which, {p: f"{v}/{args.episodes}" for p, v in results[which].items()}, flush=True)
     (HERE / "output" / f"eval_{args.name}.json").write_text(json.dumps(results, indent=1))

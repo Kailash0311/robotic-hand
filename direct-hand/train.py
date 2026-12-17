@@ -29,8 +29,9 @@ HERE = Path(__file__).parent
 class Progress(BaseCallback):
     """Every rollout: write episode success rate, lift and reward to a CSV."""
 
-    def __init__(self, path, save_every=2_000_000):
+    def __init__(self, path, save_every=2_000_000, staged=False):
         super().__init__()
+        self.staged, self.height = staged, 0.0
         self.path, self.save_every, self.next_save = path, save_every, save_every
         self.done_success, self.done_lift, self.done_ret = [], [], []
         self.ret = None
@@ -39,7 +40,7 @@ class Progress(BaseCallback):
     def _on_training_start(self):
         self.ret = np.zeros(self.training_env.num_envs)
         with open(self.path / "progress.csv", "w") as f:
-            csv.writer(f).writerow(["steps", "minutes", "episodes", "success_rate", "mean_lift_mm", "mean_return"])
+            csv.writer(f).writerow(["steps", "minutes", "episodes", "success_rate", "mean_lift_mm", "mean_return", "start_height"])
 
     def _on_step(self):
         self.ret += self.locals["rewards"]
@@ -58,6 +59,11 @@ class Progress(BaseCallback):
         row = [self.num_timesteps, round((time.time() - self.t0) / 60, 1), len(self.done_success),
                round(float(np.mean(self.done_success)), 3), round(1000 * float(np.mean(self.done_lift)), 1),
                round(float(np.mean(self.done_ret)), 2)]
+        if self.staged and row[3] > 0.6 and self.height < 0.06:
+            # Doing well: start the next attempts a centimetre higher.
+            self.height = round(self.height + 0.01, 3)
+            self.training_env.env_method("set_start_height", self.height)
+        row.append(self.height)
         with open(self.path / "progress.csv", "a") as f:
             csv.writer(f).writerow(row)
         print(*row, flush=True)
@@ -84,11 +90,13 @@ if __name__ == "__main__":
     ap.add_argument("--no-randomize", action="store_true")
     ap.add_argument("--resume", action="store_true")
     ap.add_argument("--residual", action="store_true", help="learn corrections on top of the script")
+    ap.add_argument("--staged", action="store_true", help="from scratch, with staged practice")
     args = ap.parse_args()
     torch.set_num_threads(2)
     out = HERE / "output" / "rl" / args.name
     out.mkdir(parents=True, exist_ok=True)
-    venv = SubprocVecEnv([make(1000 * i, residual=args.residual, randomize=not args.no_randomize) for i in range(args.envs)])
+    venv = SubprocVecEnv([make(1000 * i, residual=args.residual, randomize=not args.no_randomize,
+                               **({"staged": True} if args.staged else {})) for i in range(args.envs)])
     if args.resume:
         venv = VecNormalize.load(str(out / "vecnorm.pkl"), venv)
         model = PPO.load(out / "model", env=venv, device="cpu")
@@ -100,7 +108,7 @@ if __name__ == "__main__":
                     policy_kwargs=dict(net_arch=dict(pi=[256, 256, 128], vf=[256, 256, 128]),
                                        log_std_init=-1.5 if args.residual else -0.5),
                     device="cpu", seed=0, verbose=0)
-    model.learn(args.steps, callback=Progress(out), reset_num_timesteps=not args.resume)
+    model.learn(args.steps, callback=Progress(out, staged=args.staged), reset_num_timesteps=not args.resume)
     model.save(out / "model")
     venv.save(str(out / "vecnorm.pkl"))
     print("done", flush=True)
