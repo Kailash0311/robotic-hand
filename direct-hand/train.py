@@ -21,7 +21,7 @@ from stable_baselines3 import PPO
 from stable_baselines3.common.callbacks import BaseCallback
 from stable_baselines3.common.vec_env import SubprocVecEnv, VecNormalize
 
-from env import GraspEnv
+from env import GraspEnv, ResidualGraspEnv
 
 HERE = Path(__file__).parent
 
@@ -68,9 +68,9 @@ class Progress(BaseCallback):
             self.next_save += self.save_every
 
 
-def make(seed, **kw):
+def make(seed, residual=False, **kw):
     def f():
-        e = GraspEnv(**kw)
+        e = (ResidualGraspEnv if residual else GraspEnv)(**kw)
         e.reset(seed=seed)
         return e
     return f
@@ -83,11 +83,12 @@ if __name__ == "__main__":
     ap.add_argument("--name", default="run1")
     ap.add_argument("--no-randomize", action="store_true")
     ap.add_argument("--resume", action="store_true")
+    ap.add_argument("--residual", action="store_true", help="learn corrections on top of the script")
     args = ap.parse_args()
     torch.set_num_threads(2)
     out = HERE / "output" / "rl" / args.name
     out.mkdir(parents=True, exist_ok=True)
-    venv = SubprocVecEnv([make(1000 * i, randomize=not args.no_randomize) for i in range(args.envs)])
+    venv = SubprocVecEnv([make(1000 * i, residual=args.residual, randomize=not args.no_randomize) for i in range(args.envs)])
     if args.resume:
         venv = VecNormalize.load(str(out / "vecnorm.pkl"), venv)
         model = PPO.load(out / "model", env=venv, device="cpu")
@@ -97,7 +98,7 @@ if __name__ == "__main__":
                     gamma=0.99, gae_lambda=0.95, clip_range=0.2, ent_coef=0.0, vf_coef=0.5,
                     max_grad_norm=0.5, target_kl=0.02,
                     policy_kwargs=dict(net_arch=dict(pi=[256, 256, 128], vf=[256, 256, 128]),
-                                       log_std_init=-0.5),
+                                       log_std_init=-1.5 if args.residual else -0.5),
                     device="cpu", seed=0, verbose=0)
     model.learn(args.steps, callback=Progress(out), reset_num_timesteps=not args.resume)
     model.save(out / "model")

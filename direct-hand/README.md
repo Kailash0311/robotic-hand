@@ -66,13 +66,45 @@ error with PPO (Stable-Baselines3, CPU only):
 The ball position comes from the simulator. A real robot would have to
 estimate it with a camera.
 
+### Results
+
+**From scratch (`GraspEnv`)**: stopped after 7.6M steps (about 15 min,
+8 environments) with 0 % success; the policy learned to hover near the ball.
+Learning a dexterous grasp from nothing needs far more samples, staged
+practice, or both.
+
+**Residual (`ResidualGraspEnv`, `train.py --residual`)**: the script runs on
+its own clock and the policy adds corrections (±0.35 rad per joint target,
+±15 mm sideways and ±10 mm vertically for the hand). Success while practising rose from
+about 50 % to 97 % within 2M steps. Trained 20M steps (41 min); the model is
+in `models/res1/`.
+
+![Learning curve](output/learning_curve.png)
+
+`evaluate.py`, 300 unseen balls per set, same balls for both:
+
+| test balls | script | script + learned |
+|---|---|---|
+| familiar (training ranges) | 284 | **297** |
+| more slippery (friction 0.25–0.4) | 284 | **297** |
+| heavier (×3–5, 150–250 g) | 263 | **287** |
+| bigger (×1.25–1.4) | 245 | 241 |
+
+The clearest learned correction: shifting the hand towards an off-centre
+ball (correlation 0.9 sideways, 0.5 front-to-back). Bigger balls than it ever
+saw don't improve. Balls more than about 11 mm off-centre roll off the stand
+by themselves, so there is no further-off-centre test.
+`compare_video.py` renders `output/learned_vs_script.mp4`.
+
 ## Run it
 
 ```bash
 ../finger-sim/.venv/bin/python grasp.py          # video + plot
 ../finger-sim/.venv/bin/python robustness.py     # 200 random balls, both hands
 ../finger-sim/.venv/bin/python variety.py        # comparison videos
-../finger-sim/.venv/bin/python train.py --steps 40000000 --name run1
+../finger-sim/.venv/bin/python train.py --residual --steps 20000000 --name res1
+cp output/rl/res1/{model.zip,vecnorm.pkl} models/res1/   # or use the saved one
+../finger-sim/.venv/bin/python evaluate.py --name res1     # uses models/res1 if there is no local run
 ```
 
 Needs `mujoco`, `numpy`, `matplotlib`, `imageio[ffmpeg]`, `pillow`, and for

@@ -1,0 +1,18 @@
+{
+ "familiar": {
+  "script": 284,
+  "learned": 297
+ },
+ "bigger": {
+  "script": 245,
+  "learned": 241
+ },
+ "more slippery": {
+  "script": 284,
+  "learned": 297
+ },
+ "heavier": {
+  "script": 263,
+  "learned": 287
+ }
+}

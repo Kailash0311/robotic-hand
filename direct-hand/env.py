@@ -48,6 +48,7 @@ class GraspEnv(gym.Env):
         self.m = mujoco.MjModel.from_xml_string(bh.build(ball_radius=NOMINAL_R * size[1], offscreen=(640, 360)))
         self.d = mujoco.MjData(self.m)
         self.randomize = randomize
+        self.offset_min = 0.0
         self.ranges = dict(size=size, mass=mass, friction=friction, offset=offset)
         self.n_sub = int(round(CONTROL_DT / self.m.opt.timestep))
         self.max_steps = int(round(episode_s / CONTROL_DT))
@@ -124,7 +125,7 @@ class GraspEnv(gym.Env):
             size = rng.uniform(*R["size"])
             mass = np.exp(rng.uniform(np.log(R["mass"][0]), np.log(R["mass"][1])))
             fric = rng.uniform(*R["friction"])
-            ang, off = rng.uniform(0, 2 * np.pi), rng.uniform(0, R["offset"])
+            ang, off = rng.uniform(0, 2 * np.pi), rng.uniform(self.offset_min, R["offset"])
         else:
             size, mass, fric, ang, off = 1.0, 1.0, 1.0, 0.0, 0.0
         r = NOMINAL_R * size
@@ -163,7 +164,10 @@ class GraspEnv(gym.Env):
         for _ in range(self.n_sub):
             mujoco.mj_step(m, d)
         self.t += 1
+        return self._score(action)
 
+    def _score(self, action):
+        d = self.d
         ball = d.xpos[self.ball_body]
         lift = ball[2] - self.ball_z0
         touch = self._touch() > 0.02
@@ -190,3 +194,49 @@ class GraspEnv(gym.Env):
             self._renderer = mujoco.Renderer(self.m, 360, 640)
         self._renderer.update_scene(self.d, "three_quarter")
         return self._renderer.render()
+
+
+class ResidualGraspEnv(GraspEnv):
+    """Learn corrections on top of the scripted pick-up ("residual" learning).
+
+    The script (lower, close, lift, hold) runs on its own clock. The policy
+    adds a correction to every joint target (up to ±0.35 rad) and to the
+    hand's position (up to ±15 mm sideways, ±10 mm up/down). With zero
+    corrections it is exactly the script, so learning starts from something
+    that already works most of the time and only has to fix the failures.
+    """
+
+    PHASES = (25, 50, 80)  # steps: end of lowering, closing, lifting
+
+    def __init__(self, **kw):
+        super().__init__(**kw)
+        import grasp
+        self.open_t = np.radians([grasp.OPEN[j] for j in self.joints])
+        self.closed_t = np.radians([grasp.CLOSED[j] for j in self.joints])
+
+    def reset(self, seed=None, options=None):
+        obs, info = super().reset(seed=seed, options=options)
+        self.start_hand = self.d.qpos[self.sq].copy()
+        r = self.m.geom_size[self.ball_geom][0]
+        self.grip_z = self.ball_z0 + r + 0.0145
+        return obs, info
+
+    def _script(self):
+        def s(a, b):
+            x = np.clip((self.t - a) / (b - a), 0, 1)
+            return x * x * (3 - 2 * x)
+        t1, t2, t3 = self.PHASES
+        joints = self.open_t + (self.closed_t - self.open_t) * s(t1, t2)
+        xy = self.start_hand[:2] * (1 - s(0, t1))
+        z = self.start_hand[2] + (self.grip_z - self.start_hand[2]) * s(0, t1) + LIFT_GOAL * 1.1 * s(t2, t3)
+        return joints, np.array([*xy, z])
+
+    def step(self, action):
+        action = np.clip(action, -1, 1)
+        joints, hand = self._script()
+        self.d.ctrl[self.ja] = np.clip(joints + 0.35 * action[:16], self.jlo, self.jhi)
+        self.d.ctrl[self.sa] = np.clip(hand + action[16:] * np.array([0.015, 0.015, 0.01]), self.slo, self.shi)
+        for _ in range(self.n_sub):
+            mujoco.mj_step(self.m, self.d)
+        self.t += 1
+        return self._score(action)
