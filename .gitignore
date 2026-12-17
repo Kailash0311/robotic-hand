@@ -25,3 +25,4 @@ progress-log.md
 
 # Camera training images (regenerate with vision.py collect)
 direct-hand/output/vision/
+MUJOCO_LOG.TXT
