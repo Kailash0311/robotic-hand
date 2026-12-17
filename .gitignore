@@ -22,3 +22,6 @@ direct-hand/output/rl/
 
 # Overnight working notes
 progress-log.md
+
+# Camera training images (regenerate with vision.py collect)
+direct-hand/output/vision/

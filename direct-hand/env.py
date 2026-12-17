@@ -60,6 +60,9 @@ class GraspEnv(gym.Env):
         # loses it half the time and the last estimate is repeated.
         self.camera_noise = camera_noise
         self._seen = None
+        # Optional: a function env -> estimated ball position (e.g. from images),
+        # used instead of the simulator's exact position.
+        self.estimator = None
         self.start_height = 0.0
         self.offset_min = 0.0
         self.ranges = dict(size=size, mass=mass, friction=friction, offset=offset)
@@ -121,14 +124,16 @@ class GraspEnv(gym.Env):
         qd = np.clip(d.qvel[self.jv] / 10, -3, 3)
         hand = (d.qpos[self.sq] - self.slo) / (self.shi - self.slo) * 2 - 1
         ball = d.xpos[self.ball_body]
-        if self.camera_noise > 0:
+        if self.estimator is not None:
+            ball = self.estimator(self)
+        elif self.camera_noise > 0:
             covered = (self._touch() > 0.02).sum() > 1
             if self._seen is None or not (covered and self.np_random.random() < 0.5):
                 self._seen = ball + self.np_random.normal(0, self.camera_noise, 3)
             ball = self._seen
         rel = (ball - self._palm_point()) / 0.05
         bv = np.clip(d.qvel[self.ball_v: self.ball_v + 3] / 0.5, -3, 3)
-        if self.camera_noise > 0:
+        if self.camera_noise > 0 or self.estimator is not None:
             bv = bv * 0  # a single camera frame gives no reliable velocity
         touch = np.clip(self._touch(), 0, 5) / 5
         prog = [self.t / self.max_steps]

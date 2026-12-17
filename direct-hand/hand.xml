@@ -48,6 +48,9 @@
     <body name="focus" pos="-0.03 0 -0.07"/>
     <camera name="three_quarter" mode="targetbody" target="focus" pos="0.20 -0.26 0.04" fovy="40"/>
     <camera name="side" mode="targetbody" target="focus" pos="-0.03 -0.30 -0.06" fovy="40"/>
+    <body name="eye_target" pos="-0.03 0 -0.11"/>
+    <!-- The robot's own camera: fixed, in front of the work area, a little above the table -->
+    <camera name="eye" mode="targetbody" target="eye_target" pos="0.06 -0.20 -0.07" fovy="60"/>
 
     <body name="hand_x">
       <joint name="hand_x" type="slide" axis="1 0 0" range="-0.04 0.04" damping="40"/>

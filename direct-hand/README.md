@@ -134,6 +134,26 @@ the ball, half the time the last estimate is repeated; ball velocity is hidden.
 
 ![Success against camera error](output/camera_noise.png)
 
+**A real (simulated) camera (`vision.py`, `models/ballnet.pt`)**: a fixed
+camera `eye` in front of the work area renders 64×64 RGB every step. A small
+CNN (4 conv layers) regresses the ball's position. Data: 640 episodes of cam1
+with random action jitter, 62k frames (`vision.py collect`, ~1 min); training
+15 epochs, ~2 min on CPU; held-out frames: median error 1.4 mm, 90th
+percentile 3.6 mm. Closed loop on 200 unseen balls per set (`vision.py test`),
+exact position vs camera estimate:
+
+| | cam1 exact | cam1 + camera | nat1 exact | nat1 + camera |
+|---|---|---|---|---|
+| familiar | 198 | 198 (1.4 mm) | 198 | 198 (4.7 mm) |
+| more slippery | 198 | 198 (1.3 mm) | 198 | 198 (4.7 mm) |
+| bigger | 171 | 170 (2.7 mm) | 172 | 171 (5.6 mm) |
+| heavier | 163 | 176 (2.0 mm) | 194 | 152 (4.1 mm) |
+
+(median camera error in brackets). The camera net was trained on cam1's
+trajectories; under nat1 it sees unfamiliar views, errors triple and heavy
+balls suffer: distribution shift. `vision.py video` renders
+`output/camera_grasp.mp4`.
+
 ## Run it
 
 ```bash
@@ -148,6 +168,8 @@ cp output/rl/res1/{model.zip,vecnorm.pkl} models/res1/   # or use the saved one
 ../finger-sim/.venv/bin/python train.py --staged --hints-only --natural --from stage1 --steps 12000000 --name nat1
 ../finger-sim/.venv/bin/python train.py --staged --hints-only --natural --camera-noise 0.02 --from nat1 --steps 12000000 --name cam1
 ../finger-sim/.venv/bin/python evaluate.py --scratch --name cam1 --camera-noise 0.02
+../finger-sim/.venv/bin/python vision.py collect && ../finger-sim/.venv/bin/python vision.py train
+../finger-sim/.venv/bin/python vision.py test --policy cam1
 ```
 
 Needs `mujoco`, `numpy`, `matplotlib`, `imageio[ffmpeg]`, `pillow`, and for

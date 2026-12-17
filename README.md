@@ -47,7 +47,7 @@ See [`pinch-sim/README.md`](pinch-sim/README.md) for details.
 
 ### A motor on every joint ([`direct-hand/`](direct-hand/))
 
-Following the approach Boston Dynamics describe for the new Atlas hand: a five-digit, 16-joint hand where every joint has its own torque-limited position servo, built for accurate simulation. One unchanged script picks up 183 of 200 random balls (size ×0.8–1.25, weight ×0.4–3, friction 0.4–1.4, off-centre), against 138 of 200 for the tendon pinch. Learning corrections on top of that script by trial and error (residual PPO, on a laptop CPU) lifts success on 300 unseen balls from 95 % to 99 %, and from 88 % to 96 % on balls heavier than any seen in training. With reward hints and staged practice it also learns the whole pick-up from nothing (99 % on unseen balls).
+Following the approach Boston Dynamics describe for the new Atlas hand: a five-digit, 16-joint hand where every joint has its own torque-limited position servo, built for accurate simulation. One unchanged script picks up 183 of 200 random balls (size ×0.8–1.25, weight ×0.4–3, friction 0.4–1.4, off-centre), against 138 of 200 for the tendon pinch. Learning corrections on top of that script by trial and error (residual PPO, on a laptop CPU) lifts success on 300 unseen balls from 95 % to 99 %, and from 88 % to 96 % on balls heavier than any seen in training. With reward hints and staged practice it also learns the whole pick-up from nothing (99 % on unseen balls), and does just as well when it finds the ball through a simulated camera instead of being told where it is.
 
 See [`direct-hand/README.md`](direct-hand/README.md) for details.
 
@@ -62,7 +62,8 @@ See [`direct-hand/README.md`](direct-hand/README.md) for details.
 - [x] Find out which kind of help mattered (the hints)
 - [x] Make the learned grasp look more natural (all fingers wrap, lift only as high as asked)
 - [x] Cope with camera-like errors in the ball's position
-- [ ] Learn from rendered camera images instead of the ball's position
+- [x] Find the ball with a camera and a small vision network instead of the simulator
+- [ ] Train vision and control together, from images, on wider variety
 - [ ] Choose the focus problem, most likely in-hand manipulation (rotating objects within the hand)
 - [ ] Set up the learning stack and GPU training
 - [ ] Milestone 2: simulate an existing research hand and reproduce a published learned in-hand manipulation result

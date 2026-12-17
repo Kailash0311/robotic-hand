@@ -1,0 +1,22 @@
+{
+ "familiar": {
+  "exact": 198,
+  "camera": 198,
+  "median_error_mm": 4.7
+ },
+ "bigger": {
+  "exact": 172,
+  "camera": 171,
+  "median_error_mm": 5.6
+ },
+ "more slippery": {
+  "exact": 198,
+  "camera": 198,
+  "median_error_mm": 4.7
+ },
+ "heavier": {
+  "exact": 194,
+  "camera": 152,
+  "median_error_mm": 4.1
+ }
+}
