@@ -16,3 +16,9 @@ annotated/
 
 # Combined replay (same as the per-attempt clips)
 pinch-sim/output/attempts.mp4
+
+# Training runs (large; results summarised in direct-hand/README.md)
+direct-hand/output/rl/
+
+# Overnight working notes
+progress-log.md

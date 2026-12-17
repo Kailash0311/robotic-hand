@@ -45,13 +45,19 @@ The finger gets an opposable thumb and a realistic look. Together they pick a 10
 
 See [`pinch-sim/README.md`](pinch-sim/README.md) for details.
 
+### A motor on every joint ([`direct-hand/`](direct-hand/))
+
+Following the approach Boston Dynamics describe for the new Atlas hand: a five-digit, 16-joint hand where every joint has its own torque-limited position servo, built for accurate simulation. One unchanged script picks up 183 of 200 random balls (size ×0.8–1.25, weight ×0.4–3, friction 0.4–1.4, off-centre), against 138 of 200 for the tendon pinch. It also includes a reinforcement-learning environment and PPO training script for learning the pick-up by trial and error.
+
+See [`direct-hand/README.md`](direct-hand/README.md) for details.
+
 ## Roadmap
 
 - [x] Research the field: fundamentals, key papers and existing hands
 - [x] Milestone 1: one simulated tendon-driven finger with classical position and force control
 - [x] Add a thumb and pick up a ball with a pinch and with a natural wrapping grasp
-- [ ] Make the hand look and move more like a real hand: more fingers, a proper palm
-- [ ] Compare under-actuated and fully actuated fingers
+- [x] Build a full five-digit hand with a motor on every joint, and compare it with the tendon hand
+- [ ] Learn the grasp by trial and error (reinforcement learning), with random balls
 - [ ] Choose the focus problem, most likely in-hand manipulation (rotating objects within the hand)
 - [ ] Set up the learning stack and GPU training
 - [ ] Milestone 2: simulate an existing research hand and reproduce a published learned in-hand manipulation result
