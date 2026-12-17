@@ -60,7 +60,7 @@ See [`direct-hand/README.md`](direct-hand/README.md) for details.
 - [x] Learn the grasp by trial and error (reinforcement learning), with random balls
 - [x] Learn the whole grasp from nothing, with hints and staged practice
 - [x] Find out which kind of help mattered (the hints)
-- [ ] Make learned grasps look natural
+- [x] Make the learned grasp look more natural (all fingers wrap, lift only as high as asked)
 - [ ] Replace the simulator's exact ball position with what a camera would see
 - [ ] Choose the focus problem, most likely in-hand manipulation (rotating objects within the hand)
 - [ ] Set up the learning stack and GPU training

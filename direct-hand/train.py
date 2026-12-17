@@ -91,6 +91,8 @@ if __name__ == "__main__":
     ap.add_argument("--resume", action="store_true")
     ap.add_argument("--residual", action="store_true", help="learn corrections on top of the script")
     ap.add_argument("--staged", action="store_true", help="from scratch, with staged practice")
+    ap.add_argument("--natural", action="store_true", help="score natural-looking grasps (see env.py)")
+    ap.add_argument("--from", dest="init", help="start from this run's model (fine-tune)")
     ap.add_argument("--hints-only", action="store_true",
                     help="with --staged: keep the reward hints but start at the full 6 cm from the beginning")
     args = ap.parse_args()
@@ -98,8 +100,13 @@ if __name__ == "__main__":
     out = HERE / "output" / "rl" / args.name
     out.mkdir(parents=True, exist_ok=True)
     venv = SubprocVecEnv([make(1000 * i, residual=args.residual, randomize=not args.no_randomize,
-                               **({"staged": True} if args.staged else {})) for i in range(args.envs)])
-    if args.resume:
+                               **({"staged": True} if args.staged else {}),
+                               **({"natural": True} if args.natural else {})) for i in range(args.envs)])
+    if args.init:
+        src = HERE / "models" / args.init
+        venv = VecNormalize.load(str(src / "vecnorm.pkl"), venv)
+        model = PPO.load(src / "model", env=venv, device="cpu")
+    elif args.resume:
         venv = VecNormalize.load(str(out / "vecnorm.pkl"), venv)
         model = PPO.load(out / "model", env=venv, device="cpu")
     else:

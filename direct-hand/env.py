@@ -42,7 +42,7 @@ class GraspEnv(gym.Env):
     metadata = {"render_modes": ["rgb_array"], "render_fps": int(1 / CONTROL_DT)}
 
     def __init__(self, randomize=True, episode_s=4.0, render_mode=None, seed=None,
-                 size=(0.8, 1.25), mass=(0.4, 3.0), friction=(0.4, 1.4), offset=0.4, staged=False):
+                 size=(0.8, 1.25), mass=(0.4, 3.0), friction=(0.4, 1.4), offset=0.4, staged=False, natural=False):
         # Compile with the largest ball, so the collision bounding volumes fit
         # every ball we later shrink it to.
         self.m = mujoco.MjModel.from_xml_string(bh.build(ball_radius=NOMINAL_R * size[1], offscreen=(640, 360)))
@@ -51,6 +51,9 @@ class GraspEnv(gym.Env):
         # Staged practice: start with the palm right above the ball, and raise
         # the starting height as the policy gets better (see train.py).
         self.staged = staged
+        # "Natural" scoring: lift to the goal height (not higher), wrap all four
+        # fingers alike instead of leaving some sticking out, move smoothly.
+        self.natural = natural
         self.start_height = 0.0
         self.offset_min = 0.0
         self.ranges = dict(size=size, mass=mass, friction=friction, offset=offset)
@@ -192,6 +195,13 @@ class GraspEnv(gym.Env):
             # some credit for any lift, even before the grip counts as "holding".
             curl = np.clip((d.qpos[self.jq] - self.jlo) / (self.jhi - self.jlo), 0, 1).mean()
             reward += 0.5 * curl * reach + 1.0 * lifted
+        if self.natural:
+            over = max(lift - LIFT_GOAL, 0.0)
+            reward -= 4.0 * min(over / LIFT_GOAL, 1.0)
+            q = np.clip((d.qpos[self.jq] - self.jlo) / (self.jhi - self.jlo), 0, 1)
+            per_finger = q[:12].reshape(4, 3).mean(1)
+            reward -= 2.0 * per_finger.std()
+            reward -= 0.05 * np.square(action - self.prev_action).sum() / 19
         reward -= 0.02 * np.square(action - self.prev_action).sum() / 19
         self.prev_action = action
 

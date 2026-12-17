@@ -114,6 +114,12 @@ gap (160 vs 285) is from single runs per setting, so it may be seed noise.
 
 ![Learning curves](output/learning_curves.png)
 
+**Natural-looking grasp (`--natural`, fine-tuned from stage1, `models/nat1/`)**:
+adds costs for lifting above 6 cm, for uneven curl across the four fingers,
+and for jerky motion. 12M more steps (24 min). Lift while practising ~57–66 mm
+(was ~160). Eval: familiar 298, slippery 298, heavier 294, bigger 257.
+`scratch_video.py --name nat1` renders `output/learned_nat1.mp4`.
+
 ## Run it
 
 ```bash
@@ -125,6 +131,7 @@ cp output/rl/res1/{model.zip,vecnorm.pkl} models/res1/   # or use the saved one
 ../finger-sim/.venv/bin/python evaluate.py --name res1     # uses models/res1 if there is no local run
 ../finger-sim/.venv/bin/python train.py --staged --steps 16000000 --name stage1
 ../finger-sim/.venv/bin/python evaluate.py --scratch --name stage1
+../finger-sim/.venv/bin/python train.py --staged --hints-only --natural --from stage1 --steps 12000000 --name nat1
 ```
 
 Needs `mujoco`, `numpy`, `matplotlib`, `imageio[ffmpeg]`, `pillow`, and for

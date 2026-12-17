@@ -56,7 +56,7 @@ if __name__ == "__main__":
         tiles.append(frames)
     n = max(len(t) for t in tiles)
     tiles = [t + [t[-1]] * (n - len(t)) for t in tiles]
-    path = HERE / "output" / "learned_from_scratch.mp4"
+    path = HERE / "output" / f"learned_{args.name}.mp4"
     with imageio.get_writer(path, fps=25, codec="libx264", quality=8, macro_block_size=1) as w:
         for a, b, c, e in zip(*tiles):
             w.append_data(np.concatenate([np.concatenate([a, b], 1), np.concatenate([c, e], 1)], 0))
