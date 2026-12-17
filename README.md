@@ -61,7 +61,8 @@ See [`direct-hand/README.md`](direct-hand/README.md) for details.
 - [x] Learn the whole grasp from nothing, with hints and staged practice
 - [x] Find out which kind of help mattered (the hints)
 - [x] Make the learned grasp look more natural (all fingers wrap, lift only as high as asked)
-- [ ] Replace the simulator's exact ball position with what a camera would see
+- [x] Cope with camera-like errors in the ball's position
+- [ ] Learn from rendered camera images instead of the ball's position
 - [ ] Choose the focus problem, most likely in-hand manipulation (rotating objects within the hand)
 - [ ] Set up the learning stack and GPU training
 - [ ] Milestone 2: simulate an existing research hand and reproduce a published learned in-hand manipulation result

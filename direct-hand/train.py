@@ -92,6 +92,7 @@ if __name__ == "__main__":
     ap.add_argument("--residual", action="store_true", help="learn corrections on top of the script")
     ap.add_argument("--staged", action="store_true", help="from scratch, with staged practice")
     ap.add_argument("--natural", action="store_true", help="score natural-looking grasps (see env.py)")
+    ap.add_argument("--camera-noise", type=float, default=0.0, help="metres; see env.py")
     ap.add_argument("--from", dest="init", help="start from this run's model (fine-tune)")
     ap.add_argument("--hints-only", action="store_true",
                     help="with --staged: keep the reward hints but start at the full 6 cm from the beginning")
@@ -101,7 +102,8 @@ if __name__ == "__main__":
     out.mkdir(parents=True, exist_ok=True)
     venv = SubprocVecEnv([make(1000 * i, residual=args.residual, randomize=not args.no_randomize,
                                **({"staged": True} if args.staged else {}),
-                               **({"natural": True} if args.natural else {})) for i in range(args.envs)])
+                               **({"natural": True} if args.natural else {}),
+                               **({"camera_noise": args.camera_noise} if args.camera_noise else {})) for i in range(args.envs)])
     if args.init:
         src = HERE / "models" / args.init
         venv = VecNormalize.load(str(src / "vecnorm.pkl"), venv)

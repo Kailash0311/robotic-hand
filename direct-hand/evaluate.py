@@ -30,6 +30,7 @@ SETS = {
 
 
 KIND = {"value": "residual"}
+NOISE = {"value": 0.0}
 
 
 def make_env(which, kind=None):
@@ -40,15 +41,16 @@ def make_env(which, kind=None):
     if kind == "residual":
         e = ResidualGraspEnv(**kw)
     else:  # learned from scratch with staged practice: test from the highest start
-        e = GraspEnv(staged=True, **kw)
+        e = GraspEnv(staged=True, camera_noise=NOISE["value"], **kw)
         e.set_start_height(0.06)
     e.offset_min = off_min
     return e
 
 
 def episode(args):
-    which, seed, name, kind = args
+    which, seed, name, kind, noise = args
     KIND["value"] = kind
+    NOISE["value"] = noise
     import torch
     torch.set_num_threads(1)
     from stable_baselines3 import PPO
@@ -83,12 +85,14 @@ if __name__ == "__main__":
     ap.add_argument("--name", default="res1")
     ap.add_argument("--episodes", type=int, default=300)
     ap.add_argument("--scratch", action="store_true", help="policy learned from scratch (train.py --staged)")
+    ap.add_argument("--camera-noise", type=float, default=0.0, help="metres; see env.py")
     args = ap.parse_args()
     results = {}
     with Pool(8) as pool:
         for which in SETS:
-            rows = pool.map(episode, [(which, 10_000_000 + k, args.name, "scratch" if args.scratch else "residual")
+            rows = pool.map(episode, [(which, 10_000_000 + k, args.name, "scratch" if args.scratch else "residual",
+                                       args.camera_noise)
                                       for k in range(args.episodes)])
             results[which] = {p: sum(r[p] for r in rows) for p in rows[0]}
             print(which, {p: f"{v}/{args.episodes}" for p, v in results[which].items()}, flush=True)
-    (HERE / "output" / f"eval_{args.name}.json").write_text(json.dumps(results, indent=1))
+    (HERE / "output" / f"eval_{args.name}{'_noise' + str(args.camera_noise) if args.camera_noise else ''}.json").write_text(json.dumps(results, indent=1))

@@ -42,7 +42,7 @@ class GraspEnv(gym.Env):
     metadata = {"render_modes": ["rgb_array"], "render_fps": int(1 / CONTROL_DT)}
 
     def __init__(self, randomize=True, episode_s=4.0, render_mode=None, seed=None,
-                 size=(0.8, 1.25), mass=(0.4, 3.0), friction=(0.4, 1.4), offset=0.4, staged=False, natural=False):
+                 size=(0.8, 1.25), mass=(0.4, 3.0), friction=(0.4, 1.4), offset=0.4, staged=False, natural=False, camera_noise=0.0):
         # Compile with the largest ball, so the collision bounding volumes fit
         # every ball we later shrink it to.
         self.m = mujoco.MjModel.from_xml_string(bh.build(ball_radius=NOMINAL_R * size[1], offscreen=(640, 360)))
@@ -54,6 +54,12 @@ class GraspEnv(gym.Env):
         # "Natural" scoring: lift to the goal height (not higher), wrap all four
         # fingers alike instead of leaving some sticking out, move smoothly.
         self.natural = natural
+        # Stand-in for a camera: the ball position the policy sees is off by
+        # random noise (standard deviation camera_noise, in metres), and when
+        # the hand covers the ball (more than one digit touching) the camera
+        # loses it half the time and the last estimate is repeated.
+        self.camera_noise = camera_noise
+        self._seen = None
         self.start_height = 0.0
         self.offset_min = 0.0
         self.ranges = dict(size=size, mass=mass, friction=friction, offset=offset)
@@ -115,8 +121,15 @@ class GraspEnv(gym.Env):
         qd = np.clip(d.qvel[self.jv] / 10, -3, 3)
         hand = (d.qpos[self.sq] - self.slo) / (self.shi - self.slo) * 2 - 1
         ball = d.xpos[self.ball_body]
+        if self.camera_noise > 0:
+            covered = (self._touch() > 0.02).sum() > 1
+            if self._seen is None or not (covered and self.np_random.random() < 0.5):
+                self._seen = ball + self.np_random.normal(0, self.camera_noise, 3)
+            ball = self._seen
         rel = (ball - self._palm_point()) / 0.05
         bv = np.clip(d.qvel[self.ball_v: self.ball_v + 3] / 0.5, -3, 3)
+        if self.camera_noise > 0:
+            bv = bv * 0  # a single camera frame gives no reliable velocity
         touch = np.clip(self._touch(), 0, 5) / 5
         prog = [self.t / self.max_steps]
         tgt = (d.ctrl[self.ja] - self.jlo) / (self.jhi - self.jlo) * 2 - 1
@@ -163,6 +176,7 @@ class GraspEnv(gym.Env):
         self.ball_xy0 = d.xpos[self.ball_body][:2].copy()
         self.prev_action = np.zeros(19)
         self.t = 0
+        self._seen = None
         return self._obs(), {}
 
     def step(self, action):

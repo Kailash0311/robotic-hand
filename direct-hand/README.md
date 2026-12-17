@@ -120,6 +120,20 @@ and for jerky motion. 12M more steps (24 min). Lift while practising ~57–66 mm
 (was ~160). Eval: familiar 298, slippery 298, heavier 294, bigger 257.
 `scratch_video.py --name nat1` renders `output/learned_nat1.mp4`.
 
+**Camera-like errors (`--camera-noise`, `models/cam1/`)**: the ball position
+the policy sees gets Gaussian noise each step; when more than one digit touches
+the ball, half the time the last estimate is repeated; ball velocity is hidden.
+`evaluate.py --camera-noise <m>`, 200 balls per set (familiar / heavier):
+
+| camera error | nat1 (trained exact) | cam1 (fine-tuned at 2 cm) |
+|---|---|---|
+| 0 | 99 % / 98 % | 99 % / 82 % |
+| 1 cm | 97 % / 81 % | 99 % / 84 % |
+| 2 cm | 76 % / 38 % | 99 % / 76 % |
+| 5 cm | 44 % / 8 % | 85 % / 43 % |
+
+![Success against camera error](output/camera_noise.png)
+
 ## Run it
 
 ```bash
@@ -132,6 +146,8 @@ cp output/rl/res1/{model.zip,vecnorm.pkl} models/res1/   # or use the saved one
 ../finger-sim/.venv/bin/python train.py --staged --steps 16000000 --name stage1
 ../finger-sim/.venv/bin/python evaluate.py --scratch --name stage1
 ../finger-sim/.venv/bin/python train.py --staged --hints-only --natural --from stage1 --steps 12000000 --name nat1
+../finger-sim/.venv/bin/python train.py --staged --hints-only --natural --camera-noise 0.02 --from nat1 --steps 12000000 --name cam1
+../finger-sim/.venv/bin/python evaluate.py --scratch --name cam1 --camera-noise 0.02
 ```
 
 Needs `mujoco`, `numpy`, `matplotlib`, `imageio[ffmpeg]`, `pillow`, and for
