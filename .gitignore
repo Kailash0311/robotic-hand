@@ -9,3 +9,10 @@ reports/
 work-log-issue.md
 
 .DS_Store
+
+# Local explainer pages
+annotated/
+.claude/
+
+# Combined replay (same as the per-attempt clips)
+pinch-sim/output/attempts.mp4

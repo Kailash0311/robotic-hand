@@ -39,11 +39,19 @@ A three-joint finger in [MuJoCo](https://mujoco.org/), driven by a flexor and an
 
 See [`finger-sim/README.md`](finger-sim/README.md) for how to run it and what it shows.
 
+### Adding a thumb: picking up a ball ([`pinch-sim/`](pinch-sim/))
+
+The finger gets an opposable thumb and a realistic look. Together they pick a 10 g ball up off a stand, lift it 5 cm, hold it and put it back, either with a firm fingertip pinch or with a natural grasp where the finger wraps round the ball. `failures.py` replays the three attempts that failed on the way, one fix at a time.
+
+See [`pinch-sim/README.md`](pinch-sim/README.md) for details.
+
 ## Roadmap
 
 - [x] Research the field: fundamentals, key papers and existing hands
 - [x] Milestone 1: one simulated tendon-driven finger with classical position and force control
-- [ ] Compare under-actuated and fully actuated fingers, then add a thumb and try a pinch grasp
+- [x] Add a thumb and pick up a ball with a pinch and with a natural wrapping grasp
+- [ ] Make the hand look and move more like a real hand: more fingers, a proper palm
+- [ ] Compare under-actuated and fully actuated fingers
 - [ ] Choose the focus problem, most likely in-hand manipulation (rotating objects within the hand)
 - [ ] Set up the learning stack and GPU training
 - [ ] Milestone 2: simulate an existing research hand and reproduce a published learned in-hand manipulation result

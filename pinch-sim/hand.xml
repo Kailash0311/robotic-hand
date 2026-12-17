@@ -1,0 +1,243 @@
+<!--
+  Milestone 2: a tendon-driven finger plus an opposable thumb, pinching a ball.
+
+  Finger (same design as Milestone 1): three joints (mcp, pip, dip), curls
+  downward, driven by a flexor and an extensor tendon over pulleys.
+
+  Thumb: hangs below the palm and curls toward the finger.
+    cmc    swings the thumb from out to the side into opposition
+           (a position-controlled motor, like the thenar muscles)
+    t_mcp  thumb knuckle   0 .. 80 deg   } driven by a thumb flexor and
+    t_ip   thumb tip joint 0 .. 90 deg   } extensor tendon, like the finger
+
+  The whole hand sits on a vertical slide (lift) so it can pick the ball
+  up off its stand.
+-->
+<mujoco model="finger_and_thumb">
+  <compiler angle="degree" autolimits="true"/>
+  <option timestep="0.001" gravity="0 0 -9.81" cone="elliptic" impratio="10"/>
+
+  <visual>
+    <global offwidth="1280" offheight="720"/>
+    <quality shadowsize="4096" offsamples="8"/>
+    <headlight ambient="0.25 0.25 0.27" diffuse="0.35 0.35 0.35" specular="0.1 0.1 0.1"/>
+    <map znear="0.01"/>
+  </visual>
+
+  <default>
+    <joint type="hinge" axis="0 1 0" damping="0.002" armature="0.00005"/>
+    <geom type="capsule" density="1100" friction="1.2 0.01 0.001" material="shell"/>
+    <site size="0.0015" rgba="0 0 0 0"/>
+    <default class="pulley">
+      <geom type="cylinder" zaxis="0 1 0" contype="0" conaffinity="0" material="metal" group="3"/>
+    </default>
+    <default class="pad">
+      <geom type="sphere" material="rubber" group="3"/>
+    </default>
+    <!-- Visual-only skin: shapes you see, no mass, no collisions -->
+    <default class="skin">
+      <geom type="ellipsoid" contype="0" conaffinity="0" density="0" group="1" material="skin"/>
+    </default>
+    <default class="nail">
+      <geom type="ellipsoid" contype="0" conaffinity="0" density="0" group="1" material="nail"/>
+    </default>
+  </default>
+
+  <asset>
+    <texture name="sky" type="skybox" builtin="gradient" rgb1="0.30 0.33 0.38" rgb2="0.06 0.07 0.09" width="512" height="512"/>
+    <texture name="floor" type="2d" builtin="checker" rgb1="0.20 0.21 0.24" rgb2="0.16 0.17 0.19" width="512" height="512"/>
+    <texture name="wood" type="2d" builtin="flat" rgb1="0.55 0.42 0.30" rgb2="0.45 0.33 0.22" mark="random" random="0.3" width="256" height="256"/>
+    <material name="floor" texture="floor" texrepeat="12 12" reflectance="0.15"/>
+    <material name="shell" rgba="0.90 0.91 0.93 1" specular="0.4" shininess="0.6"/>
+    <material name="palm" rgba="0.22 0.24 0.28 1" specular="0.3" shininess="0.4"/>
+    <material name="metal" rgba="0.62 0.64 0.68 1" specular="0.9" shininess="0.9" reflectance="0.2"/>
+    <material name="rubber" rgba="0.12 0.12 0.14 1" specular="0.1" shininess="0.1"/>
+    <material name="ball" rgba="0.96 0.45 0.12 1" specular="0.5" shininess="0.7"/>
+    <material name="skin" rgba="0.87 0.67 0.55 1" specular="0.12" shininess="0.25"/>
+    <material name="nail" rgba="0.96 0.84 0.80 1" specular="0.6" shininess="0.8"/>
+    <material name="sleeve" rgba="0.16 0.20 0.28 1" specular="0.1" shininess="0.1"/>
+    <material name="stand" texture="wood" rgba="0.75 0.62 0.48 1" specular="0.2"/>
+  </asset>
+
+  <worldbody>
+    <light name="key" pos="0.25 -0.35 0.45" dir="-0.45 0.6 -0.65" diffuse="0.85 0.85 0.82" specular="0.3 0.3 0.3" castshadow="true"/>
+    <light name="fill" pos="-0.3 -0.2 0.25" dir="0.6 0.4 -0.5" diffuse="0.3 0.32 0.38" castshadow="false"/>
+    <geom name="floor" type="plane" size="0.6 0.6 0.01" pos="0 0 -0.13" material="floor"/>
+
+    <body name="focus" pos="-0.02 0 -0.04"/>
+    <camera name="three_quarter" mode="targetbody" target="focus" pos="0.15 -0.23 0.03" fovy="40"/>
+    <camera name="front" mode="targetbody" target="focus" pos="0.0 -0.22 -0.04"/>
+
+    <!-- Stand the ball rests on -->
+    <geom name="stand" type="cylinder" size="0.011 0.0122" pos="-0.0085 0 -0.1134" material="stand"/>
+    <!-- A ring of studs on top of the stand cradles the ball, like a golf tee -->
+    <geom name="stud1" type="sphere" size="0.003" pos="0.0015 0.0000 -0.1012" material="stand"/>
+    <geom name="stud2" type="sphere" size="0.003" pos="-0.0035 0.0087 -0.1012" material="stand"/>
+    <geom name="stud3" type="sphere" size="0.003" pos="-0.0135 0.0087 -0.1012" material="stand"/>
+    <geom name="stud4" type="sphere" size="0.003" pos="-0.0185 0.0000 -0.1012" material="stand"/>
+    <geom name="stud5" type="sphere" size="0.003" pos="-0.0135 -0.0087 -0.1012" material="stand"/>
+    <geom name="stud6" type="sphere" size="0.003" pos="-0.0035 -0.0087 -0.1012" material="stand"/>
+    <geom name="stand_base" type="cylinder" size="0.022 0.003" pos="-0.0085 0 -0.127" material="stand"/>
+
+    <body name="hand" pos="0 0 0">
+      <joint name="lift" type="slide" axis="0 0 1" range="-0.04 0.08" damping="30"/>
+
+      <!-- Palm -->
+      <geom name="palm" type="box" size="0.032 0.016 0.011" pos="-0.032 0 0" material="palm" group="3"/>
+      
+      <!-- What you see of the palm: skin over the collision box -->
+      <geom class="skin" name="palm_skin" size="0.038 0.036 0.0145" pos="-0.034 0.026 -0.001"/>
+      <geom class="skin" type="sphere" size="0.0105" pos="0 0 0"/>
+      <geom class="skin" name="thenar_skin" size="0.02 0.016 0.012" pos="-0.042 0.006 -0.012"/>
+      <geom class="skin" type="capsule" fromto="-0.06 0.027 0 -0.08 0.027 0" size="0.021"/>
+      <geom name="sleeve" type="capsule" fromto="-0.088 0.027 0 -0.17 0.027 0" size="0.026" material="sleeve" contype="0" conaffinity="0" density="0" group="1"/>
+      <!-- Middle, ring and little fingers, curled into the palm (for looks only) -->
+      <geom class="skin" type="capsule" fromto="-0.0010 0.02 0.0000 0.0081 0.02 -0.0430" size="0.0088"/>
+      <geom class="skin" type="capsule" fromto="0.0081 0.02 -0.0430 -0.0184 0.02 -0.0477" size="0.008"/>
+      <geom class="skin" type="capsule" fromto="-0.0184 0.02 -0.0477 -0.0326 0.02 -0.0336" size="0.0072"/>
+      <geom class="skin" type="capsule" fromto="-0.0030 0.037 0.0000 0.0055 0.037 -0.0401" size="0.0084"/>
+      <geom class="skin" type="capsule" fromto="0.0055 0.037 -0.0401 -0.0191 0.037 -0.0444" size="0.0076"/>
+      <geom class="skin" type="capsule" fromto="-0.0191 0.037 -0.0444 -0.0325 0.037 -0.0310" size="0.0068"/>
+      <geom class="skin" type="capsule" fromto="-0.0080 0.053 0.0000 -0.0009 0.053 -0.0333" size="0.0076"/>
+      <geom class="skin" type="capsule" fromto="-0.0009 0.053 -0.0333 -0.0206 0.053 -0.0367" size="0.0068"/>
+      <geom class="skin" type="capsule" fromto="-0.0206 0.053 -0.0367 -0.0326 0.053 -0.0247" size="0.0062"/>
+      <site name="flex_palm" pos="-0.02 0 -0.011"/>
+      <site name="ext_palm" pos="-0.02 0 0.011"/>
+
+      <!-- ===================== Finger ===================== -->
+      <geom name="mcp_pulley" class="pulley" size="0.011 0.006"/>
+      <site name="mcp_flex_side" pos="0 0 -0.02"/>
+      <site name="mcp_ext_side" pos="0 0 0.02"/>
+      <body name="proximal">
+        <joint name="mcp" range="0 90"/>
+        <geom name="proximal" fromto="0.006 0 0 0.039 0 0" size="0.0085" group="3"/>
+        <geom class="skin" type="capsule" fromto="0 0 0 0.045 0 0" size="0.0088"/>
+        <site name="flex_p" pos="0.0225 0 -0.0095"/>
+        <site name="ext_p" pos="0.0225 0 0.0095"/>
+        <geom name="pip_pulley" class="pulley" size="0.006 0.0055" pos="0.045 0 0"/>
+        <site name="pip_flex_side" pos="0.045 0 -0.02"/>
+        <site name="pip_ext_side" pos="0.045 0 0.02"/>
+        <body name="middle" pos="0.045 0 0">
+          <joint name="pip" range="0 100" stiffness="0.08"/>
+          <geom name="middle" fromto="0.005 0 0 0.02 0 0" size="0.0078" group="3"/>
+          <geom class="skin" type="capsule" fromto="0 0 0 0.025 0 0" size="0.0081"/>
+          <site name="flex_m" pos="0.0125 0 -0.008"/>
+          <site name="ext_m" pos="0.0125 0 0.008"/>
+          <geom name="dip_pulley" class="pulley" size="0.0045 0.005" pos="0.025 0 0"/>
+          <site name="dip_flex_side" pos="0.025 0 -0.02"/>
+          <site name="dip_ext_side" pos="0.025 0 0.02"/>
+          <body name="distal" pos="0.025 0 0">
+            <joint name="dip" range="0 80" stiffness="0.08"/>
+            <geom name="distal" fromto="0.004 0 0 0.014 0 0" size="0.007" group="3"/>
+            <geom name="finger_pad" class="pad" size="0.0075" pos="0.016 0 0"/>
+            <geom class="skin" type="capsule" fromto="0 0 0 0.0165 0 0" size="0.0073"/>
+            <geom class="nail" size="0.0068 0.0054 0.0013" pos="0.0145 0 0.0056"/>
+            <site name="flex_d" pos="0.01 0 -0.007"/>
+            <site name="ext_d" pos="0.01 0 0.007"/>
+          </body>
+        </body>
+      </body>
+
+      <!-- ===================== Thumb ===================== -->
+      <!-- Thenar block joining the thumb to the palm -->
+      <geom name="thenar" type="box" size="0.011 0.013 0.008" pos="-0.045 0 -0.017" material="palm" group="3"/>
+      <!-- Thumb frame: local x points down the thumb (world -z), local z faces the finger -->
+      <body name="thumb_base" pos="-0.045 0 -0.026" euler="0 90 0">
+        <joint name="cmc" axis="0 0 1" range="-75 0" damping="0.01"/>
+        
+        <geom name="metacarpal" fromto="0.004 0 0 0.015 0 0" size="0.008" group="3"/>
+        <geom class="skin" type="capsule" fromto="-0.002 0 0 0.02 0 0" size="0.0112"/>
+        <site name="t_flex_base" pos="0.009 0 0.009"/>
+        <site name="t_ext_base" pos="0.009 0 -0.009"/>
+        <geom name="t_mcp_pulley" class="pulley" size="0.01 0.0055" pos="0.02 0 0"/>
+        <site name="t_mcp_flex_side" pos="0.02 0 0.02"/>
+        <site name="t_mcp_ext_side" pos="0.02 0 -0.02"/>
+        <body name="t_proximal" pos="0.02 0 0">
+          <joint name="t_mcp" axis="0 -1 0" range="-20 80"/>
+          <geom name="t_proximal" fromto="0.005 0 0 0.023 0 0" size="0.0085" group="3"/>
+          <geom class="skin" type="capsule" fromto="0 0 0 0.028 0 0" size="0.0097"/>
+          <site name="t_flex_p" pos="0.014 0 0.009"/>
+          <site name="t_ext_p" pos="0.014 0 -0.009"/>
+          <geom name="t_ip_pulley" class="pulley" size="0.005 0.005" pos="0.028 0 0"/>
+          <site name="t_ip_flex_side" pos="0.028 0 0.02"/>
+          <site name="t_ip_ext_side" pos="0.028 0 -0.02"/>
+          <body name="t_distal" pos="0.028 0 0">
+            <joint name="t_ip" axis="0 -1 0" range="0 90" stiffness="0.06"/>
+            <geom name="t_distal" fromto="0.004 0 0 0.014 0 0" size="0.0075" group="3"/>
+            <geom name="thumb_pad" class="pad" size="0.008" pos="0.016 0 0"/>
+            <geom class="skin" type="capsule" fromto="0 0 0 0.0162 0 0" size="0.0087"/>
+            <geom class="nail" size="0.0075 0.0063 0.0014" pos="0.0145 0 -0.0068"/>
+            <site name="t_flex_d" pos="0.01 0 0.0075"/>
+            <site name="t_ext_d" pos="0.01 0 -0.0075"/>
+          </body>
+        </body>
+      </body>
+    </body>
+
+    <!-- The ball: a free object, about 10 g -->
+    <body name="ball" pos="-0.0085 0 -0.085">
+      <freejoint name="ball"/>
+      <geom name="ball" type="sphere" size="0.016" density="600" material="ball" condim="4"/>
+    </body>
+  </worldbody>
+
+  <contact>
+    <exclude body1="hand" body2="proximal"/>
+    <exclude body1="hand" body2="thumb_base"/>
+    <exclude body1="thumb_base" body2="t_proximal"/>
+  </contact>
+
+  <tendon>
+    <spatial name="flexor" group="3" width="0.0011" rgba="0.85 0.22 0.22 1">
+      <site site="flex_palm"/>
+      <geom geom="mcp_pulley" sidesite="mcp_flex_side"/>
+      <site site="flex_p"/>
+      <geom geom="pip_pulley" sidesite="pip_flex_side"/>
+      <site site="flex_m"/>
+      <geom geom="dip_pulley" sidesite="dip_flex_side"/>
+      <site site="flex_d"/>
+    </spatial>
+    <spatial name="extensor" group="3" width="0.0011" rgba="0.22 0.45 0.88 1">
+      <site site="ext_palm"/>
+      <geom geom="mcp_pulley" sidesite="mcp_ext_side"/>
+      <site site="ext_p"/>
+      <geom geom="pip_pulley" sidesite="pip_ext_side"/>
+      <site site="ext_m"/>
+      <geom geom="dip_pulley" sidesite="dip_ext_side"/>
+      <site site="ext_d"/>
+    </spatial>
+    <spatial name="t_flexor" group="3" width="0.0011" rgba="0.85 0.22 0.22 1">
+      <site site="t_flex_base"/>
+      <geom geom="t_mcp_pulley" sidesite="t_mcp_flex_side"/>
+      <site site="t_flex_p"/>
+      <geom geom="t_ip_pulley" sidesite="t_ip_flex_side"/>
+      <site site="t_flex_d"/>
+    </spatial>
+    <spatial name="t_extensor" group="3" width="0.0011" rgba="0.22 0.45 0.88 1">
+      <site site="t_ext_base"/>
+      <geom geom="t_mcp_pulley" sidesite="t_mcp_ext_side"/>
+      <site site="t_ext_p"/>
+      <geom geom="t_ip_pulley" sidesite="t_ip_ext_side"/>
+      <site site="t_ext_d"/>
+    </spatial>
+  </tendon>
+
+  <actuator>
+    <motor name="flexor_motor" tendon="flexor" gear="-1" ctrlrange="0 20"/>
+    <motor name="extensor_motor" tendon="extensor" gear="-1" ctrlrange="0 20"/>
+    <motor name="t_flexor_motor" tendon="t_flexor" gear="-1" ctrlrange="0 20"/>
+    <motor name="t_extensor_motor" tendon="t_extensor" gear="-1" ctrlrange="0 20"/>
+    <position name="cmc_motor" joint="cmc" kp="0.5" kv="0.02" ctrlrange="-1.309 0"/>
+    <position name="lift_motor" joint="lift" kp="800" ctrlrange="-0.04 0.08"/>
+  </actuator>
+
+  <sensor>
+    <jointpos name="mcp" joint="mcp"/>
+    <jointpos name="pip" joint="pip"/>
+    <jointpos name="dip" joint="dip"/>
+    <jointpos name="t_mcp" joint="t_mcp"/>
+    <jointpos name="t_ip" joint="t_ip"/>
+    <jointpos name="cmc" joint="cmc"/>
+    <framepos name="ball_pos" objtype="body" objname="ball"/>
+  </sensor>
+</mujoco>
