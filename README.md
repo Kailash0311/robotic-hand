@@ -69,7 +69,8 @@ See [`direct-hand/README.md`](direct-hand/README.md) for details.
 - [x] Keep turning after the first twist: 190° in 8 s (contact paid only while turning)
 - [x] Past a full turn: 316° average in 8 s, fingers re-gripping
 - [x] Drops traced to a test-setup flaw and fixed: 379° average, 15/100 dropped
-- [ ] Other shapes, smoother turning
+- [x] Other shapes: cylinder 126°, cube 76° in 8 s (ball 285°)
+- [ ] Many shapes, smoother turning
 - [ ] Set up the learning stack and GPU training
 - [ ] Milestone 2: simulate an existing research hand and reproduce a published learned in-hand manipulation result
 - [ ] Go beyond reproduction with an original contribution

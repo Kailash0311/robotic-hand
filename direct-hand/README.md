@@ -186,6 +186,19 @@ the first 0.65 s (bigger, heavier balls placed off to one side). No
 finger gaiting yet. The ablation (spin_noabd, `--no-abd`) shows the contact
 hint did most of the work; abduction added ~10° at 30M (one seed each).
 
+### Other shapes (`--shapes sphere,box,cylinder`)
+
+`build(shape=...)`: box = cube of half-side 0.8 r; cylinder = radius 0.9 r,
+half-height 0.8 r, upright. Mean turn in 8 s (drops of 100), `--hold-start`:
+
+| Model | Sphere | Cylinder | Box |
+|---|---|---|---|
+| spin6 (spheres only) | 379° (15) | 34° (7) | 24° (1) |
+| shapes1 (3 shapes, +40M from spin6) | 277° (19) | 103° (1) | 64° (3) |
+| shapes2 (+60M from shapes1) | 285° (9) | 126° (0) | 76° (1) |
+
+The cube tends to tip onto an edge and wedge between the fingers.
+
 ## Run it
 
 ```bash
@@ -209,6 +222,8 @@ cp output/rl/res1/{model.zip,vecnorm.pkl} models/res1/   # or use the saved one
 ../finger-sim/.venv/bin/python inhand.py train --steady --from spin4 --steps 40000000 --name spin5
 ../finger-sim/.venv/bin/python inhand.py train --steady --hold-start --from spin5 --steps 30000000 --name spin6
 ../finger-sim/.venv/bin/python inhand.py test --hold-start --name spin6
+../finger-sim/.venv/bin/python inhand.py train --steady --hold-start --shapes sphere,box,cylinder --from spin6 --steps 40000000 --name shapes1
+../finger-sim/.venv/bin/python inhand.py test --hold-start --shapes box --name shapes2
 ```
 
 Needs `mujoco`, `numpy`, `matplotlib`, `imageio[ffmpeg]`, `pillow`, and for

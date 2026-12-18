@@ -105,8 +105,31 @@ def joint_names(abd=False):
     return names + ["t_abd", "t_cmc", "t_mcp", "t_ip"]
 
 
+def _object(shape, r, density, friction):
+    """The object's collision geom (always named 'ball') and its markings.
+
+    sphere: radius r. box: a cube of half-side 0.8 r. cylinder: radius 0.9 r,
+    half-height 0.8 r, standing upright.
+    """
+    common = f'density="{density:.1f}" material="ball" friction="{friction} 0.01 0.001" condim="4" contype="1" conaffinity="3"'
+    if shape == "sphere":
+        return f'''      <geom name="ball" type="sphere" size="{r}" {common}/>
+      <!-- markings so you can see it turn (looks only) -->
+      <geom class="look" type="ellipsoid" size="{r * 1.004:.5f} {r * 0.3:.5f} {r * 1.004:.5f}" rgba="0.97 0.95 0.9 1"/>
+      <geom class="look" type="sphere" size="{r * 0.28:.5f}" pos="{r * 0.82:.5f} 0 0" rgba="0.15 0.2 0.35 1"/>'''
+    if shape == "box":
+        a = 0.8 * r
+        return f'''      <geom name="ball" type="box" size="{a:.5f} {a:.5f} {a:.5f}" {common}/>
+      <geom class="look" type="box" size="{a * 1.01:.5f} {a * 0.25:.5f} {a * 1.01:.5f}" rgba="0.97 0.95 0.9 1"/>'''
+    if shape == "cylinder":
+        return f'''      <geom name="ball" type="cylinder" size="{0.9 * r:.5f} {0.8 * r:.5f}" {common}/>
+      <geom class="look" type="box" size="{0.9 * r:.5f} {0.2 * r:.5f} {0.81 * r:.5f}" rgba="0.97 0.95 0.9 1"/>'''
+    raise ValueError(shape)
+
+
 def build(ball_radius=0.025, ball_mass=0.05, ball_friction=1.0, ball_xy=(BALL_X, 0.0),
-          kp=0.6, torque=0.06, offscreen=(1280, 720), palm_up=False, finger_abd=False):
+          kp=0.6, torque=0.06, offscreen=(1280, 720), palm_up=False, finger_abd=False,
+          shape="sphere"):
     """Return the MJCF text for the hand, the stand and a ball.
 
     finger_abd: add a sideways joint at each finger's knuckle (20 joints in all).
@@ -209,11 +232,7 @@ def build(ball_radius=0.025, ball_mass=0.05, ball_friction=1.0, ball_xy=(BALL_X,
 
     <body name="ball" pos="{bx} {by} {bz:.5f}">
       <freejoint name="ball"/>
-      <geom name="ball" type="sphere" size="{r}" density="{density:.1f}" material="ball"
-            friction="{ball_friction} 0.01 0.001" condim="4" contype="1" conaffinity="3"/>
-      <!-- markings so you can see it turn (looks only) -->
-      <geom class="look" type="ellipsoid" size="{r * 1.004:.5f} {r * 0.3:.5f} {r * 1.004:.5f}" rgba="0.97 0.95 0.9 1"/>
-      <geom class="look" type="sphere" size="{r * 0.28:.5f}" pos="{r * 0.82:.5f} 0 0" rgba="0.15 0.2 0.35 1"/>
+{_object(shape, r, density, ball_friction)}
     </body>
   </worldbody>
 

@@ -45,14 +45,21 @@ class SpinEnv(gym.Env):
     metadata = {"render_modes": ["rgb_array"], "render_fps": int(1 / CONTROL_DT)}
 
     def __init__(self, episode_s=8.0, size=(0.8, 1.2), mass=(0.4, 2.0), friction=(0.6, 1.4), render_mode=None,
-                 abd=True, hints=True, steady=False, hold_start=False):
+                 abd=True, hints=True, steady=False, hold_start=False, shapes=("sphere",)):
         self.abd = abd
         self.hold_start = hold_start
         self.steady = steady
         self.hints = hints
-        self.m = mujoco.MjModel.from_xml_string(
-            bh.build(ball_radius=NOMINAL_R * size[1], palm_up=True, finger_abd=abd, offscreen=(640, 360)))
+        # One compiled model per shape; reset picks one at random.
+        self.shapes = tuple(shapes)
+        self.models = {sh: mujoco.MjModel.from_xml_string(
+            bh.build(ball_radius=NOMINAL_R * size[1], palm_up=True, finger_abd=abd, offscreen=(640, 360), shape=sh))
+            for sh in self.shapes}
+        self.shape = self.shapes[0]
+        self.m = self.models[self.shape]
         self.d = mujoco.MjData(self.m)
+        self.datas = {sh: mujoco.MjData(mm) for sh, mm in self.models.items()}
+        self.d = self.datas[self.shape]
         self.ranges = dict(size=size, mass=mass, friction=friction)
         self.n_sub = int(round(CONTROL_DT / self.m.opt.timestep))
         self.max_steps = int(round(episode_s / CONTROL_DT))
@@ -109,12 +116,30 @@ class SpinEnv(gym.Env):
 
     def reset(self, seed=None, options=None):
         super().reset(seed=seed)
-        rng, m, d, R = self.np_random, self.m, self.d, self.ranges
+        rng = self.np_random
+        if len(self.shapes) > 1:
+            self.shape = self.shapes[rng.integers(len(self.shapes))]
+            self.m, self.d = self.models[self.shape], self.datas[self.shape]
+            self._renderer = None
+        m, d, R = self.m, self.d, self.ranges
         r = NOMINAL_R * rng.uniform(*R["size"])
         mass = NOMINAL_M * np.exp(rng.uniform(np.log(R["mass"][0]), np.log(R["mass"][1])))
-        m.geom_size[self.ball_geom][0] = r
         m.body_mass[self.ball_body] = mass
-        m.body_inertia[self.ball_body] = 0.4 * mass * r**2
+        if self.shape == "sphere":
+            m.geom_size[self.ball_geom][0] = r
+            m.body_inertia[self.ball_body] = 0.4 * mass * r**2
+            half_h = r
+        elif self.shape == "box":
+            a = 0.8 * r
+            m.geom_size[self.ball_geom][:3] = a
+            m.body_inertia[self.ball_body] = 2 / 3 * mass * a**2
+            half_h = a
+        else:  # cylinder
+            R_, h = 0.9 * r, 0.8 * r
+            m.geom_size[self.ball_geom][:2] = [R_, h]
+            ixx = mass * (3 * R_**2 + (2 * h) ** 2) / 12
+            m.body_inertia[self.ball_body] = [ixx, ixx, 0.5 * mass * R_**2]
+            half_h = h
         m.geom_friction[self.ball_geom][0] = rng.uniform(*R["friction"])
         mujoco.mj_resetData(m, d)
         start = np.radians(rng.uniform(10, 35, self.nj))  # fingers a little cupped
@@ -123,7 +148,7 @@ class SpinEnv(gym.Env):
         start[-4:] = np.radians([0, -30, 0, 0] + rng.uniform(-5, 5, 4))  # thumb swung back, out of the way
         d.qpos[self.jq] = np.clip(start, self.jlo, self.jhi)
         d.ctrl[self.ja] = d.qpos[self.jq]
-        d.qpos[self.ball_q: self.ball_q + 3] = PALM + [rng.uniform(-0.006, 0.006), rng.uniform(-0.006, 0.006), r + 0.002]
+        d.qpos[self.ball_q: self.ball_q + 3] = PALM + [rng.uniform(-0.006, 0.006), rng.uniform(-0.006, 0.006), half_h + 0.002]
         a = rng.uniform(0, 2 * np.pi)
         d.qpos[self.ball_q + 3: self.ball_q + 7] = [np.cos(a / 2), 0, 0, np.sin(a / 2)]
         placed = d.qpos[self.ball_q: self.ball_q + 7].copy()
@@ -180,7 +205,7 @@ class SpinEnv(gym.Env):
         return self._renderer.render()
 
 
-def train(steps, name, envs=8, abd=True, init=None, steady=False, hold_start=False):
+def train(steps, name, envs=8, abd=True, init=None, steady=False, hold_start=False, shapes=("sphere",)):
     import time, csv, torch
     from stable_baselines3 import PPO
     from stable_baselines3.common.callbacks import BaseCallback
@@ -217,7 +242,7 @@ def train(steps, name, envs=8, abd=True, init=None, steady=False, hold_start=Fal
 
     def make(i):
         def f():
-            e = SpinEnv(abd=abd, steady=steady, hold_start=hold_start)
+            e = SpinEnv(abd=abd, steady=steady, hold_start=hold_start, shapes=shapes)
             e.reset(seed=1000 * i)
             return e
         return f
@@ -251,9 +276,9 @@ def load(name, abd=True):
     return PPO.load(d / "model", device="cpu"), vn
 
 
-def test(name, episodes=100, abd=True, hold_start=False, **ranges):
+def test(name, episodes=100, abd=True, hold_start=False, shapes=("sphere",), **ranges):
     model, vn = load(name, abd)
-    env = SpinEnv(abd=abd, hold_start=hold_start, **ranges)
+    env = SpinEnv(abd=abd, hold_start=hold_start, shapes=shapes, **ranges)
     turns, drops = [], 0
     for k in range(episodes):
         obs, _ = env.reset(seed=70_000_000 + k)
@@ -270,11 +295,11 @@ def test(name, episodes=100, abd=True, hold_start=False, **ranges):
     return res
 
 
-def video(name, seeds=(70_000_001, 70_000_002), abd=True, hold_start=False):
+def video(name, seeds=(70_000_001, 70_000_002), abd=True, hold_start=False, shapes=("sphere",)):
     import imageio.v2 as imageio
     from compare_video import label
     model, vn = load(name, abd)
-    env = SpinEnv(abd=abd, hold_start=hold_start)
+    env = SpinEnv(abd=abd, hold_start=hold_start, shapes=shapes)
     frames = []
     for seed in seeds:
         obs, _ = env.reset(seed=seed)
@@ -300,10 +325,12 @@ if __name__ == "__main__":
     ap.add_argument("--no-abd", action="store_true", help="the 16-joint hand without sideways finger joints")
     ap.add_argument("--steady", action="store_true", help="after the first second, pay the touch hint only while the ball turns")
     ap.add_argument("--hold-start", action="store_true", help="hold the ball still while the fingers settle at the start")
+    ap.add_argument("--shapes", default="sphere", help="comma-separated: sphere,box,cylinder")
     args = ap.parse_args()
+    shapes = tuple(args.shapes.split(","))
     if args.cmd == "train":
-        train(args.steps, args.name, abd=not args.no_abd, init=args.init, steady=args.steady, hold_start=args.hold_start)
+        train(args.steps, args.name, abd=not args.no_abd, init=args.init, steady=args.steady, hold_start=args.hold_start, shapes=shapes)
     elif args.cmd == "test":
-        test(args.name, abd=not args.no_abd, hold_start=args.hold_start)
+        test(args.name, abd=not args.no_abd, hold_start=args.hold_start, shapes=shapes)
     else:
-        video(args.name, abd=not args.no_abd, hold_start=args.hold_start)
+        video(args.name, abd=not args.no_abd, hold_start=args.hold_start, shapes=shapes)
