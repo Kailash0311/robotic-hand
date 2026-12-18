@@ -165,12 +165,13 @@ every 40 ms, random size 0.8–1.2×, mass 0.4–2×, friction 0.6–1.4. Tested
 | Model | Hand | Steps | Mean turn in 8 s | Dropped |
 |---|---|---|---|---|
 | spin1 | 16 joints, curl only | 30M | 10° | 22 |
+| spin_noabd | 16 joints + contact hint | 30M | 91° | 20 |
 | spin2 | 20 joints (finger abduction ±20°) + contact hint | 30M | 100° | 26 |
 | spin3 | spin2 trained on | +40M | **151°** (median 145°) | 25 |
 
 The turn happens in the first 1–2 s; the policy then clamps the ball. No
-finger gaiting yet. Abduction and the contact hint were added together, so
-their effects are confounded.
+finger gaiting yet. The ablation (spin_noabd, `--no-abd`) shows the contact
+hint did most of the work; abduction added ~10° at 30M (one seed each).
 
 ## Run it
 
