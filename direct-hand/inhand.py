@@ -45,8 +45,9 @@ class SpinEnv(gym.Env):
     metadata = {"render_modes": ["rgb_array"], "render_fps": int(1 / CONTROL_DT)}
 
     def __init__(self, episode_s=8.0, size=(0.8, 1.2), mass=(0.4, 2.0), friction=(0.6, 1.4), render_mode=None,
-                 abd=True, hints=True):
+                 abd=True, hints=True, steady=False):
         self.abd = abd
+        self.steady = steady
         self.hints = hints
         self.m = mujoco.MjModel.from_xml_string(
             bh.build(ball_radius=NOMINAL_R * size[1], palm_up=True, finger_abd=abd, offscreen=(640, 360)))
@@ -146,7 +147,13 @@ class SpinEnv(gym.Env):
         reward = np.clip(wz, -MAX_SPIN, MAX_SPIN) / MAX_SPIN
         if self.hints:
             # Hint: touching the ball with the digits is the first step to turning it.
-            reward += min(0.1 * (self._touch()[:5] > 0.02).sum(), 0.3)
+            hint = min(0.1 * (self._touch()[:5] > 0.02).sum(), 0.3)
+            if self.steady and self.t * CONTROL_DT > 1.0 and wz < 0.5:
+                # Steady option: after the first second the touch hint is paid only
+                # while the ball is turning, so clamping it after one twist stops paying.
+                # (A cost instead would teach it to drop the ball to end the episode.)
+                hint = 0.0
+            reward += hint
         reward -= 1.0 * max(off - 0.015, 0) / 0.03 + 0.3 * lin
         reward -= 0.02 * np.square(action - self.prev_action).sum() / self.nj
         self.prev_action = action
@@ -164,7 +171,7 @@ class SpinEnv(gym.Env):
         return self._renderer.render()
 
 
-def train(steps, name, envs=8, abd=True, init=None):
+def train(steps, name, envs=8, abd=True, init=None, steady=False):
     import time, csv, torch
     from stable_baselines3 import PPO
     from stable_baselines3.common.callbacks import BaseCallback
@@ -201,7 +208,7 @@ def train(steps, name, envs=8, abd=True, init=None):
 
     def make(i):
         def f():
-            e = SpinEnv(abd=abd)
+            e = SpinEnv(abd=abd, steady=steady)
             e.reset(seed=1000 * i)
             return e
         return f
@@ -282,9 +289,10 @@ if __name__ == "__main__":
     ap.add_argument("--name", default="spin1")
     ap.add_argument("--from", dest="init", help="continue training from models/<name>")
     ap.add_argument("--no-abd", action="store_true", help="the 16-joint hand without sideways finger joints")
+    ap.add_argument("--steady", action="store_true", help="after the first second, pay the touch hint only while the ball turns")
     args = ap.parse_args()
     if args.cmd == "train":
-        train(args.steps, args.name, abd=not args.no_abd, init=args.init)
+        train(args.steps, args.name, abd=not args.no_abd, init=args.init, steady=args.steady)
     elif args.cmd == "test":
         test(args.name, abd=not args.no_abd)
     else:

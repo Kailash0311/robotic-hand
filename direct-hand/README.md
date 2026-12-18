@@ -167,9 +167,13 @@ every 40 ms, random size 0.8–1.2×, mass 0.4–2×, friction 0.6–1.4. Tested
 | spin1 | 16 joints, curl only | 30M | 10° | 22 |
 | spin_noabd | 16 joints + contact hint | 30M | 91° | 20 |
 | spin2 | 20 joints (finger abduction ±20°) + contact hint | 30M | 100° | 26 |
-| spin3 | spin2 trained on | +40M | **151°** (median 145°) | 25 |
+| spin3 | spin2 trained on | +40M | 151° (median 145°) | 25 |
+| spin4_control | spin3 trained on, same reward | +30M | 158° (median 143°) | 24 |
+| spin4 | spin3 trained on, `--steady` | +30M | **190°** (median 202°) | 26 |
 
-The turn happens in the first 1–2 s; the policy then clamps the ball. No
+`--steady` pays the touch hint only while the ball turns (after the first
+second), so clamping stops paying. spin3/control turn ~145° in 4 s then go
+flat; spin4 keeps turning at ~10°/s. No
 finger gaiting yet. The ablation (spin_noabd, `--no-abd`) shows the contact
 hint did most of the work; abduction added ~10° at 30M (one seed each).
 
@@ -192,6 +196,7 @@ cp output/rl/res1/{model.zip,vecnorm.pkl} models/res1/   # or use the saved one
 ../finger-sim/.venv/bin/python inhand.py train --steps 30000000 --name spin2
 ../finger-sim/.venv/bin/python inhand.py train --from spin2 --steps 40000000 --name spin3
 ../finger-sim/.venv/bin/python inhand.py test --name spin3 && ../finger-sim/.venv/bin/python inhand.py video --name spin3
+../finger-sim/.venv/bin/python inhand.py train --steady --from spin3 --steps 30000000 --name spin4
 ```
 
 Needs `mujoco`, `numpy`, `matplotlib`, `imageio[ffmpeg]`, `pillow`, and for
