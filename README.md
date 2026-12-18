@@ -67,7 +67,8 @@ See [`direct-hand/README.md`](direct-hand/README.md) for details.
 - [x] Choose the focus problem: in-hand manipulation (rotating objects within the hand)
 - [x] First learned in-hand turning: about 150° in 8 s (a contact reward was the key)
 - [x] Keep turning after the first twist: 190° in 8 s (contact paid only while turning)
-- [ ] Continuous turning at full speed (finger gaiting)
+- [x] Past a full turn: 316° average in 8 s, fingers re-gripping
+- [ ] Fewer drops (still ~1 in 4), other shapes
 - [ ] Set up the learning stack and GPU training
 - [ ] Milestone 2: simulate an existing research hand and reproduce a published learned in-hand manipulation result
 - [ ] Go beyond reproduction with an original contribution
