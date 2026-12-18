@@ -64,7 +64,9 @@ See [`direct-hand/README.md`](direct-hand/README.md) for details.
 - [x] Cope with camera-like errors in the ball's position
 - [x] Find the ball with a camera and a small vision network instead of the simulator
 - [ ] Train vision and control together, from images, on wider variety
-- [ ] Choose the focus problem, most likely in-hand manipulation (rotating objects within the hand)
+- [x] Choose the focus problem: in-hand manipulation (rotating objects within the hand)
+- [x] First learned in-hand turning: about 150° in 8 s, after adding sideways finger joints
+- [ ] Continuous turning (finger gaiting)
 - [ ] Set up the learning stack and GPU training
 - [ ] Milestone 2: simulate an existing research hand and reproduce a published learned in-hand manipulation result
 - [ ] Go beyond reproduction with an original contribution

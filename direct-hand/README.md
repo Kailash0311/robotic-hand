@@ -154,6 +154,24 @@ trajectories; under nat1 it sees unfamiliar views, errors triple and heavy
 balls suffer: distribution shift. `vision.py video` renders
 `output/camera_grasp.mp4`.
 
+## Turning the ball in the hand (`inhand.py`)
+
+Palm up (`build(palm_up=True)`), ball resting in the hand; PPO rewards spin
+about the vertical axis (clipped at 3 rad/s), penalises the ball drifting
+off-centre and ends the episode with -10 on a drop. 8 s episodes, control
+every 40 ms, random size 0.8–1.2×, mass 0.4–2×, friction 0.6–1.4. Tested on
+100 unseen balls (seeds 70,000,000+):
+
+| Model | Hand | Steps | Mean turn in 8 s | Dropped |
+|---|---|---|---|---|
+| spin1 | 16 joints, curl only | 30M | 10° | 22 |
+| spin2 | 20 joints (finger abduction ±20°) + contact hint | 30M | 100° | 26 |
+| spin3 | spin2 trained on | +40M | **151°** (median 145°) | 25 |
+
+The turn happens in the first 1–2 s; the policy then clamps the ball. No
+finger gaiting yet. Abduction and the contact hint were added together, so
+their effects are confounded.
+
 ## Run it
 
 ```bash
@@ -170,6 +188,9 @@ cp output/rl/res1/{model.zip,vecnorm.pkl} models/res1/   # or use the saved one
 ../finger-sim/.venv/bin/python evaluate.py --scratch --name cam1 --camera-noise 0.02
 ../finger-sim/.venv/bin/python vision.py collect && ../finger-sim/.venv/bin/python vision.py train
 ../finger-sim/.venv/bin/python vision.py test --policy cam1
+../finger-sim/.venv/bin/python inhand.py train --steps 30000000 --name spin2
+../finger-sim/.venv/bin/python inhand.py train --from spin2 --steps 40000000 --name spin3
+../finger-sim/.venv/bin/python inhand.py test --name spin3 && ../finger-sim/.venv/bin/python inhand.py video --name spin3
 ```
 
 Needs `mujoco`, `numpy`, `matplotlib`, `imageio[ffmpeg]`, `pillow`, and for

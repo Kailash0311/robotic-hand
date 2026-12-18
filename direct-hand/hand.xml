@@ -47,11 +47,14 @@
 
     <body name="focus" pos="-0.03 0 -0.07"/>
     <camera name="three_quarter" mode="targetbody" target="focus" pos="0.20 -0.26 0.04" fovy="40"/>
+    <body name="inhand_focus" pos="-0.02 0 0.03"/>
+    <camera name="inhand" mode="targetbody" target="inhand_focus" pos="0.13 -0.20 0.15" fovy="40"/>
     <camera name="side" mode="targetbody" target="focus" pos="-0.03 -0.30 -0.06" fovy="40"/>
     <body name="eye_target" pos="-0.03 0 -0.11"/>
     <!-- The robot's own camera: fixed, in front of the work area, a little above the table -->
     <camera name="eye" mode="targetbody" target="eye_target" pos="0.06 -0.20 -0.07" fovy="60"/>
 
+    
     <body name="hand_x">
       <joint name="hand_x" type="slide" axis="1 0 0" range="-0.04 0.04" damping="40"/>
       <inertial pos="0 0 0" mass="0.1" diaginertia="1e-4 1e-4 1e-4"/>
@@ -143,11 +146,15 @@
         </body>
       </body>
     </body>
+    
 
     <body name="ball" pos="-0.03 0.0 -0.10755">
       <freejoint name="ball"/>
       <geom name="ball" type="sphere" size="0.025" density="763.9" material="ball"
             friction="1.0 0.01 0.001" condim="4" contype="1" conaffinity="3"/>
+      <!-- markings so you can see it turn (looks only) -->
+      <geom class="look" type="ellipsoid" size="0.02510 0.00750 0.02510" rgba="0.97 0.95 0.9 1"/>
+      <geom class="look" type="sphere" size="0.00700" pos="0.02050 0 0" rgba="0.15 0.2 0.35 1"/>
     </body>
   </worldbody>
 

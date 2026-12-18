@@ -35,7 +35,7 @@ FINGERS = [
     ("ring", 0.0095, (0.045, 0.027, 0.021), 0.0087),
     ("little", 0.0285, (0.036, 0.021, 0.019), 0.0080),
 ]
-FINGER_RANGES = {"mcp": (-10, 90), "pip": (0, 105), "dip": (0, 85)}
+FINGER_RANGES = {"abd": (-20, 20), "mcp": (-10, 90), "pip": (0, 105), "dip": (0, 85)}
 THUMB = dict(pos=(-0.066, -0.020, -0.008), lengths=(0.030, 0.030, 0.025), radii=(0.0115, 0.0102, 0.0094))
 THUMB_RANGES = {"t_abd": (-35, 35), "t_cmc": (-40, 70), "t_mcp": (-10, 80), "t_ip": (-10, 90)}
 
@@ -51,12 +51,13 @@ def ball_rest_z(r):
     return top + (r**2 - STAND_R**2) ** 0.5
 
 
-def _finger(name, y, lengths, radius):
+def _finger(name, y, lengths, radius, abd=False):
     lp, lm, ld = lengths
     r_m, r_d = radius * 0.92, radius * 0.84
     j = FINGER_RANGES
     return f"""
-      <body name="{name}_proximal" pos="0 {y} 0">
+      <body name="{name}_proximal" pos="0 {y} 0">{f'''
+        <joint name="{name}_abd" axis="0 0 1" range="{j['abd'][0]} {j['abd'][1]}"/>''' if abd else ""}
         <joint name="{name}_mcp" range="{j['mcp'][0]} {j['mcp'][1]}"/>
         <geom name="{name}_proximal" fromto="0 0 0 {lp} 0 0" size="{radius}"/>
         <body name="{name}_middle" pos="{lp} 0 0">
@@ -94,24 +95,36 @@ def _thumb():
       </body>"""
 
 
-def joint_names():
-    names = [f"{f[0]}_{j}" for f in FINGERS for j in ("mcp", "pip", "dip")]
+def finger_joints(abd=False):
+    return (("abd",) if abd else ()) + ("mcp", "pip", "dip")
+
+
+def joint_names(abd=False):
+    """abd=True adds a sideways (abduction) joint at each finger's knuckle."""
+    names = [f"{f[0]}_{j}" for f in FINGERS for j in finger_joints(abd)]
     return names + ["t_abd", "t_cmc", "t_mcp", "t_ip"]
 
 
 def build(ball_radius=0.025, ball_mass=0.05, ball_friction=1.0, ball_xy=(BALL_X, 0.0),
-          kp=0.6, torque=0.06, offscreen=(1280, 720)):
-    """Return the MJCF text for the hand, the stand and a ball."""
+          kp=0.6, torque=0.06, offscreen=(1280, 720), palm_up=False, finger_abd=False):
+    """Return the MJCF text for the hand, the stand and a ball.
+
+    finger_abd: add a sideways joint at each finger's knuckle (20 joints in all).
+    palm_up: turn the hand over (palm facing up) with the ball resting in the
+    palm, for in-hand manipulation.
+    """
     r = ball_radius
     vol = 4 / 3 * 3.14159265 * r**3
     density = ball_mass / vol
     bx, by = ball_xy
     bz = ball_rest_z(r)
-    fingers = "".join(_finger(*f) for f in FINGERS)
+    if palm_up:
+        bx, by, bz = -0.034, 0.0, 0.0115 + r + 0.001
+    fingers = "".join(_finger(*f, abd=finger_abd) for f in FINGERS)
     motors = "\n".join(
         f'    <position name="{n}" joint="{n}" kp="{kp}" kv="{kp * 0.03:.4f}" '
         f'forcerange="-{torque} {torque}" ctrlrange="{math.radians(lo):.4f} {math.radians(hi):.4f}"/>'
-        for n, (lo, hi) in [(f"{f[0]}_{j}", FINGER_RANGES[j]) for f in FINGERS for j in ("mcp", "pip", "dip")]
+        for n, (lo, hi) in [(f"{f[0]}_{j}", FINGER_RANGES[j]) for f in FINGERS for j in finger_joints(finger_abd)]
         + list(THUMB_RANGES.items())
     )
     ow, oh = offscreen
@@ -164,11 +177,14 @@ def build(ball_radius=0.025, ball_mass=0.05, ball_friction=1.0, ball_xy=(BALL_X,
 
     <body name="focus" pos="-0.03 0 -0.07"/>
     <camera name="three_quarter" mode="targetbody" target="focus" pos="0.20 -0.26 0.04" fovy="40"/>
+    <body name="inhand_focus" pos="-0.02 0 0.03"/>
+    <camera name="inhand" mode="targetbody" target="inhand_focus" pos="0.13 -0.20 0.15" fovy="40"/>
     <camera name="side" mode="targetbody" target="focus" pos="-0.03 -0.30 -0.06" fovy="40"/>
     <body name="eye_target" pos="-0.03 0 -0.11"/>
     <!-- The robot's own camera: fixed, in front of the work area, a little above the table -->
     <camera name="eye" mode="targetbody" target="eye_target" pos="0.06 -0.20 -0.07" fovy="60"/>
 
+    {'<body name="flip" euler="180 0 0">' if palm_up else ''}
     <body name="hand_x">
       <joint name="hand_x" type="slide" axis="1 0 0" range="-0.04 0.04" damping="40"/>
       <inertial pos="0 0 0" mass="0.1" diaginertia="1e-4 1e-4 1e-4"/>
@@ -189,11 +205,15 @@ def build(ball_radius=0.025, ball_mass=0.05, ball_friction=1.0, ball_xy=(BALL_X,
         </body>
       </body>
     </body>
+    {'</body>' if palm_up else ''}
 
     <body name="ball" pos="{bx} {by} {bz:.5f}">
       <freejoint name="ball"/>
       <geom name="ball" type="sphere" size="{r}" density="{density:.1f}" material="ball"
             friction="{ball_friction} 0.01 0.001" condim="4" contype="1" conaffinity="3"/>
+      <!-- markings so you can see it turn (looks only) -->
+      <geom class="look" type="ellipsoid" size="{r * 1.004:.5f} {r * 0.3:.5f} {r * 1.004:.5f}" rgba="0.97 0.95 0.9 1"/>
+      <geom class="look" type="sphere" size="{r * 0.28:.5f}" pos="{r * 0.82:.5f} 0 0" rgba="0.15 0.2 0.35 1"/>
     </body>
   </worldbody>
 
