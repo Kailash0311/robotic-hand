@@ -45,8 +45,9 @@ class SpinEnv(gym.Env):
     metadata = {"render_modes": ["rgb_array"], "render_fps": int(1 / CONTROL_DT)}
 
     def __init__(self, episode_s=8.0, size=(0.8, 1.2), mass=(0.4, 2.0), friction=(0.6, 1.4), render_mode=None,
-                 abd=True, hints=True, steady=False, hold_start=False, shapes=("sphere",)):
+                 abd=True, hints=True, steady=False, hold_start=False, shapes=("sphere",), upright=0.0):
         self.abd = abd
+        self.upright = upright
         self.hold_start = hold_start
         self.steady = steady
         self.hints = hints
@@ -179,6 +180,14 @@ class SpinEnv(gym.Env):
         off = np.linalg.norm(ball[:2] - PALM[:2])
         lin = np.linalg.norm(d.qvel[self.ball_v: self.ball_v + 3])
         reward = np.clip(wz, -MAX_SPIN, MAX_SPIN) / MAX_SPIN
+        if self.upright and self.shape != "sphere":
+            # Upright option: turning a cube or cylinder earns less while it is tipped
+            # off a flat face (a cylinder, off its base), so wedging it on an edge
+            # doesn't pay. A scaled reward, not a cost, so dropping it never pays.
+            R = d.xmat[self.ball_body].reshape(3, 3)
+            up = np.abs(R[2]).max() if self.shape == "box" else abs(R[2, 2])
+            if reward > 0:
+                reward *= max(0.0, 1.0 - self.upright * (1.0 - up) / 0.3)
         if self.hints:
             # Hint: touching the ball with the digits is the first step to turning it.
             hint = min(0.1 * (self._touch()[:5] > 0.02).sum(), 0.3)
@@ -205,7 +214,7 @@ class SpinEnv(gym.Env):
         return self._renderer.render()
 
 
-def train(steps, name, envs=8, abd=True, init=None, steady=False, hold_start=False, shapes=("sphere",)):
+def train(steps, name, envs=8, abd=True, init=None, steady=False, hold_start=False, shapes=("sphere",), upright=0.0):
     import time, csv, torch
     from stable_baselines3 import PPO
     from stable_baselines3.common.callbacks import BaseCallback
@@ -242,7 +251,7 @@ def train(steps, name, envs=8, abd=True, init=None, steady=False, hold_start=Fal
 
     def make(i):
         def f():
-            e = SpinEnv(abd=abd, steady=steady, hold_start=hold_start, shapes=shapes)
+            e = SpinEnv(abd=abd, steady=steady, hold_start=hold_start, shapes=shapes, upright=upright)
             e.reset(seed=1000 * i)
             return e
         return f
@@ -326,10 +335,12 @@ if __name__ == "__main__":
     ap.add_argument("--steady", action="store_true", help="after the first second, pay the touch hint only while the ball turns")
     ap.add_argument("--hold-start", action="store_true", help="hold the ball still while the fingers settle at the start")
     ap.add_argument("--shapes", default="sphere", help="comma-separated: sphere,box,cylinder")
+    ap.add_argument("--upright", type=float, default=0.0, help="how strongly tipping a cube or cylinder cuts the turning reward")
     args = ap.parse_args()
     shapes = tuple(args.shapes.split(","))
     if args.cmd == "train":
-        train(args.steps, args.name, abd=not args.no_abd, init=args.init, steady=args.steady, hold_start=args.hold_start, shapes=shapes)
+        train(args.steps, args.name, abd=not args.no_abd, init=args.init, steady=args.steady, hold_start=args.hold_start, shapes=shapes,
+              upright=args.upright)
     elif args.cmd == "test":
         test(args.name, abd=not args.no_abd, hold_start=args.hold_start, shapes=shapes)
     else:

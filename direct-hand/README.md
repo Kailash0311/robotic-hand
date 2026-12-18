@@ -197,7 +197,15 @@ half-height 0.8 r, upright. Mean turn in 8 s (drops of 100), `--hold-start`:
 | shapes1 (3 shapes, +40M from spin6) | 277° (19) | 103° (1) | 64° (3) |
 | shapes2 (+60M from shapes1) | 285° (9) | 126° (0) | 76° (1) |
 
-The cube tends to tip onto an edge and wedge between the fingers.
+| cube1 (box only, +40M from shapes2) | 28° (27) | 49° (2) | 33° (3) |
+| shapes3 (`--upright 1.0`, +40M from shapes2) | 268° (15) | 129° (0) | 75° (1) |
+| shapes3_control (no upright, +40M from shapes2) | 229° (10) | 102° (0) | 58° (0) |
+
+The cube tends to tip onto an edge and wedge between the fingers. Cube-only
+training forgot the sphere and didn't help the cube. `--upright` scales the
+positive turn reward down while a box/cylinder is tipped. It beat its control,
+but the control itself fell 20–30% below its start: one seed each is not
+enough to call it.
 
 ## Run it
 
