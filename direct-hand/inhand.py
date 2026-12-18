@@ -45,8 +45,9 @@ class SpinEnv(gym.Env):
     metadata = {"render_modes": ["rgb_array"], "render_fps": int(1 / CONTROL_DT)}
 
     def __init__(self, episode_s=8.0, size=(0.8, 1.2), mass=(0.4, 2.0), friction=(0.6, 1.4), render_mode=None,
-                 abd=True, hints=True, steady=False):
+                 abd=True, hints=True, steady=False, hold_start=False):
         self.abd = abd
+        self.hold_start = hold_start
         self.steady = steady
         self.hints = hints
         self.m = mujoco.MjModel.from_xml_string(
@@ -125,8 +126,16 @@ class SpinEnv(gym.Env):
         d.qpos[self.ball_q: self.ball_q + 3] = PALM + [rng.uniform(-0.006, 0.006), rng.uniform(-0.006, 0.006), r + 0.002]
         a = rng.uniform(0, 2 * np.pi)
         d.qpos[self.ball_q + 3: self.ball_q + 7] = [np.cos(a / 2), 0, 0, np.sin(a / 2)]
+        placed = d.qpos[self.ball_q: self.ball_q + 7].copy()
         for _ in range(100):
             mujoco.mj_step(m, d)
+            if self.hold_start:
+                # Hold the ball where it was placed while the fingers settle, so it
+                # can't roll off before the hand is given control.
+                d.qpos[self.ball_q: self.ball_q + 7] = placed
+                d.qvel[self.ball_v: self.ball_v + 6] = 0
+        if self.hold_start:
+            mujoco.mj_forward(m, d)
         self.prev_action = np.zeros(self.nj)
         self.t = 0
         self.turned = 0.0
@@ -171,7 +180,7 @@ class SpinEnv(gym.Env):
         return self._renderer.render()
 
 
-def train(steps, name, envs=8, abd=True, init=None, steady=False):
+def train(steps, name, envs=8, abd=True, init=None, steady=False, hold_start=False):
     import time, csv, torch
     from stable_baselines3 import PPO
     from stable_baselines3.common.callbacks import BaseCallback
@@ -208,7 +217,7 @@ def train(steps, name, envs=8, abd=True, init=None, steady=False):
 
     def make(i):
         def f():
-            e = SpinEnv(abd=abd, steady=steady)
+            e = SpinEnv(abd=abd, steady=steady, hold_start=hold_start)
             e.reset(seed=1000 * i)
             return e
         return f
@@ -242,9 +251,9 @@ def load(name, abd=True):
     return PPO.load(d / "model", device="cpu"), vn
 
 
-def test(name, episodes=100, abd=True, **ranges):
+def test(name, episodes=100, abd=True, hold_start=False, **ranges):
     model, vn = load(name, abd)
-    env = SpinEnv(abd=abd, **ranges)
+    env = SpinEnv(abd=abd, hold_start=hold_start, **ranges)
     turns, drops = [], 0
     for k in range(episodes):
         obs, _ = env.reset(seed=70_000_000 + k)
@@ -261,11 +270,11 @@ def test(name, episodes=100, abd=True, **ranges):
     return res
 
 
-def video(name, seeds=(70_000_001, 70_000_002), abd=True):
+def video(name, seeds=(70_000_001, 70_000_002), abd=True, hold_start=False):
     import imageio.v2 as imageio
     from compare_video import label
     model, vn = load(name, abd)
-    env = SpinEnv(abd=abd)
+    env = SpinEnv(abd=abd, hold_start=hold_start)
     frames = []
     for seed in seeds:
         obs, _ = env.reset(seed=seed)
@@ -290,10 +299,11 @@ if __name__ == "__main__":
     ap.add_argument("--from", dest="init", help="continue training from models/<name>")
     ap.add_argument("--no-abd", action="store_true", help="the 16-joint hand without sideways finger joints")
     ap.add_argument("--steady", action="store_true", help="after the first second, pay the touch hint only while the ball turns")
+    ap.add_argument("--hold-start", action="store_true", help="hold the ball still while the fingers settle at the start")
     args = ap.parse_args()
     if args.cmd == "train":
-        train(args.steps, args.name, abd=not args.no_abd, init=args.init, steady=args.steady)
+        train(args.steps, args.name, abd=not args.no_abd, init=args.init, steady=args.steady, hold_start=args.hold_start)
     elif args.cmd == "test":
-        test(args.name, abd=not args.no_abd)
+        test(args.name, abd=not args.no_abd, hold_start=args.hold_start)
     else:
-        video(args.name, abd=not args.no_abd)
+        video(args.name, abd=not args.no_abd, hold_start=args.hold_start)

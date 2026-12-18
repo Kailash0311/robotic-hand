@@ -170,13 +170,19 @@ every 40 ms, random size 0.8–1.2×, mass 0.4–2×, friction 0.6–1.4. Tested
 | spin3 | spin2 trained on | +40M | 151° (median 145°) | 25 |
 | spin4_control | spin3 trained on, same reward | +30M | 158° (median 143°) | 24 |
 | spin4 | spin3 trained on, `--steady` | +30M | 190° (median 202°) | 26 |
-| spin5 | spin4 trained on, `--steady` | +40M | **316°** (median 368°) | 26 |
+| spin5 | spin4 trained on, `--steady` | +40M | 316° (median 368°) | 26 |
+| spin5, `--hold-start` test | same model | | 292° (median 321°) | 16 |
+| spin6 | spin5, `--steady --hold-start` | +30M | **379°** (median 425°) | 15 |
 
 `--steady` pays the touch hint only while the ball turns (after the first
 second), so clamping stops paying. spin3/control turn ~145° in 4 s then go
 flat; spin4 keeps turning at ~10°/s; spin5 keeps ~30°/s to the end. Digit
 re-contacts per second (after 1 s, balls kept): spin3 1.4, spin4 2.9, spin5 4.9.
-Drops stay at ~25% throughout. No
+Drops stayed at ~25%: all in the first second, because the ball rolled off
+during the 100-step settle before control (dropped balls started 19 mm
+off-centre at 142 mm/s). `--hold-start` pins the ball during the settle; a
+motionless hand then drops 28/100. spin6's remaining drops are all but one in
+the first 0.65 s (bigger, heavier balls placed off to one side). No
 finger gaiting yet. The ablation (spin_noabd, `--no-abd`) shows the contact
 hint did most of the work; abduction added ~10° at 30M (one seed each).
 
@@ -201,6 +207,8 @@ cp output/rl/res1/{model.zip,vecnorm.pkl} models/res1/   # or use the saved one
 ../finger-sim/.venv/bin/python inhand.py test --name spin3 && ../finger-sim/.venv/bin/python inhand.py video --name spin3
 ../finger-sim/.venv/bin/python inhand.py train --steady --from spin3 --steps 30000000 --name spin4
 ../finger-sim/.venv/bin/python inhand.py train --steady --from spin4 --steps 40000000 --name spin5
+../finger-sim/.venv/bin/python inhand.py train --steady --hold-start --from spin5 --steps 30000000 --name spin6
+../finger-sim/.venv/bin/python inhand.py test --hold-start --name spin6
 ```
 
 Needs `mujoco`, `numpy`, `matplotlib`, `imageio[ffmpeg]`, `pillow`, and for
